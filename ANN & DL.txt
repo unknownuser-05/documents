@@ -1,0 +1,1432 @@
+# Perceptron from Scratch
+# Part 1 - Perceptron Prediction
+
+print("PART 1: PERCEPTRON PREDICTION")
+
+def predict(row, weights):
+    activation = weights[0]
+
+    for i in range(len(row) - 1):
+        activation += weights[i + 1] * row[i]
+
+    return 1.0 if activation >= 0.0 else 0.0
+
+
+dataset = [
+    [2.7810836, 2.550537003, 0],
+    [1.465489372, 2.362125076, 0],
+    [3.396561688, 4.400293529, 0],
+    [1.38807019, 1.850220317, 0],
+    [3.06407232, 3.005305973, 0],
+    [7.627531214, 2.759262235, 1],
+    [5.332441248, 2.088626775, 1],
+    [6.922596716, 1.77106367, 1],
+    [8.675418651, -0.242068655, 1],
+    [7.673756466, 3.508563011, 1]
+]
+
+weights = [-0.1, 0.20653640140000007, -0.23418117710000003]
+
+for row in dataset:
+    prediction = predict(row, weights)
+    print("Expected=%d, Predicted=%d" % (row[-1], prediction))
+
+
+# Part 2: Perceptron Training
+
+print("\nPART 2: PERCEPTRON TRAINING")
+
+def predict(row, weights):
+    activation = weights[0]
+
+    for i in range(len(row) - 1):
+        activation += weights[i + 1] * row[i]
+
+    return 1.0 if activation >= 0.0 else 0.0
+
+
+dataset = [
+    [2.7810836, 2.550537003, 0],
+    [1.465489372, 2.362125076, 0],
+    [3.396561688, 4.400293529, 0],
+    [1.38807019, 1.850220317, 0],
+    [3.06407232, 3.005305973, 0],
+    [8.675418651, -0.242068655, 1]
+]
+
+
+def train_weights(train, l_rate, n_epoch):
+    weights = [0.0 for i in range(len(train[0]))]
+
+    for epoch in range(n_epoch):
+        sum_error = 0.0
+
+        for row in train:
+            prediction = predict(row, weights)
+            error = row[-1] - prediction
+            sum_error += error ** 2
+
+            weights[0] = weights[0] + l_rate * error
+
+            for i in range(len(row) - 1):
+                weights[i + 1] = weights[i + 1] + l_rate * error * row[i]
+
+        print("Epoch =", epoch, " learn rate =", l_rate,
+              " Error =", sum_error)
+
+    return weights
+
+
+l_rate = 0.1
+n_epoch = 5
+
+weights = train_weights(dataset, l_rate, n_epoch)
+
+print("Final Weights:", weights)
+
+
+# Part 3: Perceptron Algorithm on Sonar Dataset
+
+print("\nPART 3: PERCEPTRON ALGORITHM ON SONAR DATASET")
+
+from random import seed
+from random import randrange
+from csv import reader
+
+
+def load_csv(filename):
+    dataset = []
+
+    with open(filename, 'r') as file:
+        csv_reader = reader(file)
+        next(csv_reader)
+
+        for row in csv_reader:
+            if not row:
+                continue
+            dataset.append(row)
+
+    return dataset
+
+
+def str_column_to_float(dataset, column):
+    for row in dataset:
+        row[column] = float(row[column].strip())
+
+
+def str_column_to_int(dataset, column):
+    class_values = [row[column] for row in dataset]
+    unique = set(class_values)
+    lookup = dict()
+
+    for i, value in enumerate(unique):
+        lookup[value] = i
+
+    for row in dataset:
+        row[column] = lookup[row[column]]
+
+    return lookup
+
+
+def cross_validation_split(dataset, n_folds):
+    dataset_split = list()
+    dataset_copy = list(dataset)
+    fold_size = int(len(dataset) / n_folds)
+
+    for i in range(n_folds):
+        fold = list()
+
+        while len(fold) < fold_size:
+            index = randrange(len(dataset_copy))
+            fold.append(dataset_copy.pop(index))
+
+        dataset_split.append(fold)
+
+    return dataset_split
+
+
+def accuracy_metric(actual, predicted):
+    correct = 0
+
+    for i in range(len(actual)):
+        if actual[i] == predicted[i]:
+            correct += 1
+
+    return correct / float(len(actual)) * 100.0
+
+
+def evaluate_algorithm(dataset, algorithm, n_folds, *args):
+    folds = cross_validation_split(dataset, n_folds)
+    scores = list()
+
+    for fold in folds:
+        train_set = list(folds)
+        train_set.remove(fold)
+        train_set = sum(train_set, [])
+
+        test_set = list()
+
+        for row in fold:
+            row_copy = list(row)
+            test_set.append(row_copy)
+            row_copy[-1] = None
+
+        predicted = algorithm(train_set, test_set, *args)
+        actual = [row[-1] for row in fold]
+
+        accuracy = accuracy_metric(actual, predicted)
+        scores.append(accuracy)
+
+    return scores
+
+
+def predict(row, weights):
+    activation = weights[0]
+
+    for i in range(len(row) - 1):
+        activation += weights[i + 1] * row[i]
+
+    return 1.0 if activation >= 0.0 else 0.0
+
+
+def train_weights(train, l_rate, n_epoch):
+    weights = [0.0 for i in range(len(train[0]))]
+
+    for epoch in range(n_epoch):
+        for row in train:
+            prediction = predict(row, weights)
+            error = row[-1] - prediction
+
+            weights[0] = weights[0] + l_rate * error
+
+            for i in range(len(row) - 1):
+                weights[i + 1] = weights[i + 1] + l_rate * error * row[i]
+
+    return weights
+
+
+def perceptron(train, test, l_rate, n_epoch):
+    predictions = list()
+    weights = train_weights(train, l_rate, n_epoch)
+
+    for row in test:
+        prediction = predict(row, weights)
+        predictions.append(prediction)
+
+    return predictions
+
+
+seed(1)
+
+filename = "Sonar.csv"
+dataset = load_csv(filename)
+
+for i in range(len(dataset[0]) - 1):
+    str_column_to_float(dataset, i)
+
+str_column_to_int(dataset, len(dataset[0]) - 1)
+
+n_folds = 3
+l_rate = 0.01
+n_epoch = 500
+
+scores = evaluate_algorithm(
+    dataset, perceptron, n_folds, l_rate, n_epoch
+)
+
+print("\nCross Validation Scores:")
+print('Scores: %s' % scores)
+
+print("\nFinal Mean Accuracy:")
+print('Mean Accuracy: %.3f%%' %
+      (sum(scores) / float(len(scores))))
+
+
+#Basic MLP from Scratch
+from math import exp
+from random import seed
+from random import random
+
+def initialize_network(n_inputs, n_hidden, n_outputs):
+    network = list()
+
+    hidden_layer = [
+        {'weights': [random() for i in range(n_inputs + 1)]}
+        for i in range(n_hidden)
+    ]
+
+    network.append(hidden_layer)
+
+    output_layer = [
+        {'weights': [random() for i in range(n_hidden + 1)]}
+        for i in range(n_outputs)
+    ]
+
+    network.append(output_layer)
+
+    return network
+
+def activate(weights, inputs):
+    activation = weights[-1]
+
+    for i in range(len(weights) - 1):
+        activation += weights[i] * inputs[i]
+
+    return activation
+
+def transfer(activation):
+    return 1.0 / (1.0 + exp(-activation))
+
+def forward_propagate(network, row):
+    inputs = row
+
+    for layer in network:
+        new_inputs = []
+
+        for neuron in layer:
+            activation = activate(neuron['weights'], inputs)
+            neuron['output'] = transfer(activation)
+            new_inputs.append(neuron['output'])
+
+        inputs = new_inputs
+
+    return inputs
+
+def transfer_derivative(output):
+    return output * (1.0 - output)
+
+def backward_propagate_error(network, expected):
+    for i in reversed(range(len(network))):
+        layer = network[i]
+        errors = list()
+
+        if i != len(network) - 1:
+            for j in range(len(layer)):
+                error = 0.0
+
+                for neuron in network[i + 1]:
+                    error += (neuron['weights'][j] * neuron['delta'])
+
+                errors.append(error)
+
+        else:
+            for j in range(len(layer)):
+                neuron = layer[j]
+                errors.append(expected[j] - neuron['output'])
+
+        for j in range(len(layer)):
+            neuron = layer[j]
+            neuron['delta'] = errors[j] * transfer_derivative(neuron['output'])
+
+def update_weights(network, row, l_rate):
+    for i in range(len(network)):
+        inputs = row[:-1]
+
+        if i != 0:
+            inputs = [neuron['output'] for neuron in network[i - 1]]
+
+        for neuron in network[i]:
+            for j in range(len(inputs)):
+                neuron['weights'][j] += l_rate * neuron['delta'] * inputs[j]
+
+            neuron['weights'][-1] += l_rate * neuron['delta']
+
+def train_network(network, train, l_rate, n_epoch, n_outputs):
+    for epoch in range(n_epoch):
+        sum_error = 0
+
+        for row in train:
+            outputs = forward_propagate(network, row)
+
+            expected = [0 for i in range(n_outputs)]
+            expected[row[-1]] = 1
+
+            sum_error += sum([
+                (expected[i] - outputs[i]) ** 2
+                for i in range(len(expected))
+            ])
+
+            backward_propagate_error(network, expected)
+            update_weights(network, row, l_rate)
+
+        if epoch % n_epoch == 1:
+            print('>epoch=%d, lrate=%.3f, error=%.3f'
+                  % (epoch, l_rate, sum_error))
+
+def predict(network, row):
+    outputs = forward_propagate(network, row)
+    return outputs.index(max(outputs))
+
+seed(1)
+
+dataset = [
+    [2.0, 3.0, 0],
+    [1.0, 2.0, 0],
+    [3.0, 1.0, 1],
+    [4.0, 2.0, 1],
+    [5.0, 3.0, 1],
+    [1.0, 1.0, 0]
+]
+
+n_inputs = len(dataset[0]) - 1
+n_outputs = len(set(row[-1] for row in dataset))
+
+network = initialize_network(n_inputs, 2, n_outputs)
+
+print("\nTraining Network...")
+
+train_network(network, dataset, 0.5, 1000, n_outputs)
+
+print("\nPrediction Results:")
+print("-"*50)
+
+for row in dataset:
+    prediction = predict(network, row)
+
+    print('Expected=%d, Predicted=%d'
+          % (row[-1], prediction))
+
+
+#MLP (Keras) Classification and Regression
+# PART A - CLASSIFICATION
+
+print("PART A: MLP CLASSIFICATION - FASHION MNIST")
+
+import tensorflow as tf
+from tensorflow import keras
+
+print("TensorFlow Version:", tf.__version__)
+print("Keras Version:", keras.__version__)
+
+fashion_mnist = keras.datasets.fashion_mnist
+
+(X_train_full, y_train_full), (X_test, y_test) = fashion_mnist.load_data()
+
+print("Dataset Shape:", X_train_full.shape)
+print("Data Type:", X_train_full.dtype)
+
+X_valid, X_train = X_train_full[:5000] / 255.0, X_train_full[5000:]
+X_train = X_train / 255.0
+
+y_valid, y_train = y_train_full[:5000], y_train_full[5000:]
+
+class_names = [
+    "T-shirt/top", "Trouser", "Pullover", "Dress", "Coat",
+    "Sandal", "Shirt", "Sneaker", "Bag", "Ankle boot"
+]
+
+print("First Class:", class_names[y_train[0]])
+
+model = keras.models.Sequential()
+
+model.add(keras.layers.Flatten(input_shape=[28, 28]))
+model.add(keras.layers.Dense(300, activation="relu"))
+model.add(keras.layers.Dense(100, activation="relu"))
+model.add(keras.layers.Dense(10, activation="softmax"))
+
+print("\nModel Summary:")
+model.summary()
+
+model.compile(
+    loss="sparse_categorical_crossentropy",
+    optimizer="sgd",
+    metrics=["accuracy"]
+)
+
+print("\nTraining Classification Model...")
+
+history = model.fit(
+    X_train, y_train,
+    epochs=30,
+    validation_data=(X_valid, y_valid)
+)
+
+import pandas as pd
+import matplotlib.pyplot as plt
+
+pd.DataFrame(history.history).plot(figsize=(8, 5))
+plt.grid(True)
+plt.gca().set_ylim(0, 1)
+plt.title("Classification Training Performance")
+plt.show()
+
+print("\nClassification Test Evaluation:")
+model.evaluate(X_test / 255.0, y_test)
+
+X_new = X_test[:3] / 255.0
+
+y_proba = model.predict(X_new)
+
+print("\nPrediction Probabilities:")
+print(y_proba.round(2))
+
+import numpy as np
+
+y_pred = np.argmax(y_proba, axis=-1)
+
+print("\nPredicted Class Numbers:")
+print(y_pred)
+
+print("\nPredicted Class Names:")
+print(np.array(class_names)[y_pred])
+
+y_new = y_test[:3]
+
+print("\nActual Class Numbers:")
+print(y_new)
+
+
+# PART B - REGRESSION
+
+print("\nPART B: MLP REGRESSION - CALIFORNIA HOUSING")
+
+from sklearn.datasets import fetch_california_housing
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+housing = fetch_california_housing()
+
+X_train_full, X_test, y_train_full, y_test = train_test_split(
+    housing.data, housing.target
+)
+
+X_train, X_valid, y_train, y_valid = train_test_split(
+    X_train_full, y_train_full
+)
+
+scaler = StandardScaler()
+
+X_train = scaler.fit_transform(X_train)
+X_valid = scaler.transform(X_valid)
+X_test = scaler.transform(X_test)
+
+model = keras.models.Sequential([
+    keras.layers.Dense(
+        30, activation="relu",
+        input_shape=X_train.shape[1:]
+    ),
+    keras.layers.Dense(1)
+])
+
+model.compile(
+    loss="mean_squared_error",
+    optimizer="sgd"
+)
+
+print("\nTraining Regression Model...")
+
+history = model.fit(
+    X_train, y_train,
+    epochs=20,
+    validation_data=(X_valid, y_valid)
+)
+
+print("\nRegression Test Evaluation:")
+
+mse_test = model.evaluate(X_test, y_test)
+
+print("Mean Squared Error:", mse_test)
+
+X_new = X_test[:3]
+
+y_pred = model.predict(X_new)
+
+print("\nRegression Predictions:")
+print(y_pred)
+
+
+# Logic Gates(AND,OR,XOR)
+# Common functions used by all three logic-gate programs
+
+from random import seed, random
+from math import exp
+
+
+def initialize_network(n_inputs, n_hidden, n_outputs):
+    network = []
+
+    hidden_layer = [
+        {'weights': [random() for _ in range(n_inputs + 1)]}
+        for _ in range(n_hidden)
+    ]
+
+    output_layer = [
+        {'weights': [random() for _ in range(n_hidden + 1)]}
+        for _ in range(n_outputs)
+    ]
+
+    network.append(hidden_layer)
+    network.append(output_layer)
+
+    return network
+
+
+def activate(weights, inputs):
+    activation = weights[-1]
+
+    for i in range(len(weights) - 1):
+        activation += weights[i] * inputs[i]
+
+    return activation
+
+
+def transfer(activation):
+    return 1.0 / (1.0 + exp(-activation))
+
+
+def forward_propagate(network, row):
+    inputs = row
+
+    for layer in network:
+        new_inputs = []
+
+        for neuron in layer:
+            activation = activate(neuron['weights'], inputs)
+            neuron['output'] = transfer(activation)
+            new_inputs.append(neuron['output'])
+
+        inputs = new_inputs
+
+    return inputs
+
+
+def transfer_derivative(output):
+    return output * (1.0 - output)
+
+
+def backward_propagate_error(network, expected):
+    for i in reversed(range(len(network))):
+        layer = network[i]
+        errors = []
+
+        if i != len(network) - 1:
+            for j in range(len(layer)):
+                error = 0.0
+
+                for neuron in network[i + 1]:
+                    error += neuron['weights'][j] * neuron['delta']
+
+                errors.append(error)
+        else:
+            for j in range(len(layer)):
+                neuron = layer[j]
+                errors.append(expected[j] - neuron['output'])
+
+        for j in range(len(layer)):
+            neuron = layer[j]
+            neuron['delta'] = (
+                errors[j] * transfer_derivative(neuron['output'])
+            )
+
+
+def update_weights(network, row, learning_rate):
+    for i in range(len(network)):
+        if i == 0:
+            inputs = row[:-1]
+        else:
+            inputs = [neuron['output'] for neuron in network[i - 1]]
+
+        for neuron in network[i]:
+            for j in range(len(inputs)):
+                neuron['weights'][j] += (
+                    learning_rate * neuron['delta'] * inputs[j]
+                )
+
+            neuron['weights'][-1] += learning_rate * neuron['delta']
+
+
+def train_network(network, train, learning_rate, n_epoch, n_outputs):
+    for epoch in range(n_epoch):
+        sum_error = 0
+
+        for row in train:
+            outputs = forward_propagate(network, row)
+
+            expected = [0 for _ in range(n_outputs)]
+            expected[row[-1]] = 1
+
+            sum_error += sum(
+                (expected[i] - outputs[i]) ** 2
+                for i in range(n_outputs)
+            )
+
+            backward_propagate_error(network, expected)
+            update_weights(network, row, learning_rate)
+
+        if (epoch + 1) % 5000 == 0:
+            print('Epoch=%d, Error=%.4f' % (epoch + 1, sum_error))
+
+
+def predict(network, row):
+    outputs = forward_propagate(network, row)
+    return outputs.index(max(outputs))
+
+# PART A - AND GATE
+
+print("PART A: AND GATE")
+
+seed(1)
+
+dataset = [
+    [0, 0, 0],
+    [0, 1, 0],
+    [1, 0, 0],
+    [1, 1, 1]
+]
+
+n_inputs = len(dataset[0]) - 1
+n_outputs = len(set(row[-1] for row in dataset))
+
+network = initialize_network(n_inputs, 2, n_outputs)
+
+train_network(network, dataset, 0.5, 30000, n_outputs)
+
+for row in dataset:
+    prediction = predict(network, row)
+    print('Input= (%d, %d) Expected=%d, Got=%d'
+          % (row[0], row[1], row[-1], prediction))
+
+
+# PART B - OR GATE
+
+print("\nPART B: OR GATE")
+
+seed(1)
+
+dataset = [
+    [0, 0, 0],
+    [0, 1, 1],
+    [1, 0, 1],
+    [1, 1, 1]
+]
+
+n_inputs = len(dataset[0]) - 1
+n_outputs = len(set(row[-1] for row in dataset))
+
+network = initialize_network(n_inputs, 2, n_outputs)
+
+train_network(network, dataset, 0.5, 30000, n_outputs)
+
+for row in dataset:
+    prediction = predict(network, row)
+    print('Input= (%d, %d) Expected=%d, Got=%d'
+          % (row[0], row[1], row[-1], prediction))
+
+
+# PART C - XOR GATE
+
+print("\nPART C: XOR GATE")
+
+seed(1)
+
+dataset = [
+    [0, 0, 0],
+    [0, 1, 1],
+    [1, 0, 1],
+    [1, 1, 0]
+]
+
+n_inputs = len(dataset[0]) - 1
+n_outputs = len(set(row[-1] for row in dataset))
+
+network = initialize_network(n_inputs, 2, n_outputs)
+
+train_network(network, dataset, 0.5, 30000, n_outputs)
+
+for row in dataset:
+    prediction = predict(network, row)
+    print('Input= (%d, %d) Expected=%d, Got=%d'
+          % (row[0], row[1], row[-1], prediction))
+
+
+#XOR Backpropagation using NumPy
+import numpy as np
+
+np.random.seed(0)
+
+def sigmoid(x):
+    return 1 / (1 + np.exp(-x))
+
+
+def sigmoid_derivative(x):
+    return x * (1 - x)
+
+
+inputs = np.array([[0,0], [0,1], [1,0], [1,1]])
+
+expected_output = np.array([[0], [1], [1], [0]])
+
+epochs = 10000
+lr = 0.1
+
+inputLayerNeurons = 2
+hiddenLayerNeurons = 2
+outputLayerNeurons = 1
+
+hidden_weights = np.random.uniform(
+    size=(inputLayerNeurons, hiddenLayerNeurons)
+)
+
+hidden_bias = np.random.uniform(size=(1, hiddenLayerNeurons))
+
+output_weights = np.random.uniform(
+    size=(hiddenLayerNeurons, outputLayerNeurons)
+)
+
+output_bias = np.random.uniform(size=(1, outputLayerNeurons))
+
+print("Initial hidden weights: ", end='')
+print(*hidden_weights)
+
+print("Initial hidden biases: ", end='')
+print(*hidden_bias)
+
+print("Initial output weights: ", end='')
+print(*output_weights)
+
+print("Initial output biases: ", end='')
+print(*output_bias)
+
+for _ in range(epochs):
+
+    hidden_layer_activation = np.dot(inputs, hidden_weights)
+    hidden_layer_activation += hidden_bias
+
+    hidden_layer_output = sigmoid(hidden_layer_activation)
+
+    output_layer_activation = np.dot(hidden_layer_output, output_weights)
+    output_layer_activation += output_bias
+
+    predicted_output = sigmoid(output_layer_activation)
+
+    error = expected_output - predicted_output
+
+    d_predicted_output = error * sigmoid_derivative(predicted_output)
+
+    error_hidden_layer = d_predicted_output.dot(output_weights.T)
+
+    d_hidden_layer = error_hidden_layer * sigmoid_derivative(hidden_layer_output)
+
+    output_weights += hidden_layer_output.T.dot(d_predicted_output) * lr
+
+    output_bias += np.sum(d_predicted_output, axis=0, keepdims=True) * lr
+
+    hidden_weights += inputs.T.dot(d_hidden_layer) * lr
+
+    hidden_bias += np.sum(d_hidden_layer, axis=0, keepdims=True) * lr
+
+
+print("Final hidden weights: ", end='')
+print(*hidden_weights)
+
+print("Final hidden bias: ", end='')
+print(*hidden_bias)
+
+print("Final output weights: ", end='')
+print(*output_weights)
+
+print("Final output bias: ", end='')
+print(*output_bias)
+
+print("\nOutput from neural network after 10,000 epochs: ", end='')
+print(*predicted_output)
+
+
+#Implementation of Autoencoders
+
+import numpy as np
+import matplotlib.pyplot as plt
+import tensorflow as tf
+from tensorflow.keras.datasets import fashion_mnist
+
+
+# PART A - DENOISING AUTOENCODER
+
+print("PART A: DENOISING AUTOENCODER")
+
+(x_train, _), (x_test, _) = fashion_mnist.load_data()
+
+x_train = x_train.astype('float32') / 255.
+x_test = x_test.astype('float32') / 255.
+
+x_train_flat = x_train.reshape(len(x_train), 784)
+x_test_flat = x_test.reshape(len(x_test), 784)
+
+n = 10
+encoding_dim = 32
+
+input_img = tf.keras.Input(shape=(784,))
+
+encoded = tf.keras.layers.Dense(
+    encoding_dim, activation='relu'
+)(input_img)
+
+decoded = tf.keras.layers.Dense(
+    784, activation='sigmoid'
+)(encoded)
+
+denoising_autoencoder = tf.keras.Model(input_img, decoded)
+
+denoising_autoencoder.compile(
+    optimizer='adam',
+    loss='binary_crossentropy'
+)
+
+noise_factor = 0.5
+
+x_train_noisy = x_train_flat + noise_factor * \
+    np.random.normal(loc=0.0, scale=1.0, size=x_train_flat.shape)
+
+x_test_noisy = x_test_flat + noise_factor * \
+    np.random.normal(loc=0.0, scale=1.0, size=x_test_flat.shape)
+
+x_train_noisy = np.clip(x_train_noisy, 0., 1.)
+x_test_noisy = np.clip(x_test_noisy, 0., 1.)
+
+print("\nTraining Denoising Autoencoder...")
+
+denoising_autoencoder.fit(
+    x_train_noisy, x_train_flat,
+    epochs=50,
+    batch_size=256,
+    shuffle=True,
+    validation_data=(x_test_noisy, x_test_flat)
+)
+
+decoded_imgs = denoising_autoencoder.predict(x_test_noisy)
+
+print("\nDisplaying Denoising Autoencoder Results...")
+
+plt.figure(figsize=(20, 6))
+
+for i in range(n):
+    ax = plt.subplot(3, n, i + 1)
+    plt.imshow(x_test_flat[i].reshape(28, 28), cmap='gray')
+    ax.axis('off')
+
+    ax = plt.subplot(3, n, i + 1 + n)
+    plt.imshow(x_test_noisy[i].reshape(28, 28), cmap='gray')
+    ax.axis('off')
+
+    ax = plt.subplot(3, n, i + 1 + 2 * n)
+    plt.imshow(decoded_imgs[i].reshape(28, 28), cmap='gray')
+    ax.axis('off')
+
+plt.show()
+
+
+# PART B - SPARSE AUTOENCODER
+
+print("PART B: SPARSE AUTOENCODER")
+
+(x_train, _), (x_test, _) = fashion_mnist.load_data()
+
+x_train = x_train.astype('float32') / 255.
+x_test = x_test.astype('float32') / 255.
+
+x_train_flat = x_train.reshape(len(x_train), 784)
+x_test_flat = x_test.reshape(len(x_test), 784)
+
+n = 10
+encoding_dim = 32
+
+input_img = tf.keras.Input(shape=(784,))
+
+encoded = tf.keras.layers.Dense(
+    encoding_dim,
+    activation='relu',
+    activity_regularizer=tf.keras.regularizers.l1(1e-5)
+)(input_img)
+
+decoded = tf.keras.layers.Dense(
+    784, activation='sigmoid'
+)(encoded)
+
+sparse_autoencoder = tf.keras.Model(input_img, decoded)
+
+sparse_autoencoder.compile(
+    optimizer='adam',
+    loss='binary_crossentropy'
+)
+
+print("\nTraining Sparse Autoencoder...")
+
+sparse_autoencoder.fit(
+    x_train_flat, x_train_flat,
+    epochs=50,
+    batch_size=256,
+    shuffle=True,
+    validation_data=(x_test_flat, x_test_flat)
+)
+
+decoded_imgs = sparse_autoencoder.predict(x_test_flat)
+
+print("\nDisplaying Sparse Autoencoder Results...")
+
+plt.figure(figsize=(20, 4))
+
+for i in range(n):
+    ax = plt.subplot(2, n, i + 1)
+    plt.imshow(x_test_flat[i].reshape(28, 28), cmap='gray')
+    ax.axis('off')
+
+    ax = plt.subplot(2, n, i + 1 + n)
+    plt.imshow(decoded_imgs[i].reshape(28, 28), cmap='gray')
+    ax.axis('off')
+
+plt.show()
+
+
+#Implementation of Non-Sequential Algorithm
+import numpy as np
+import keras
+
+from sklearn.datasets import fetch_california_housing
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+
+# PART A - DATASET LOADING
+
+print("PART A: DATASET LOADING")
+
+housing = fetch_california_housing()
+
+x_train_full, x_test, y_train_full, y_test = train_test_split(
+    housing.data, housing.target
+)
+
+x_train, x_valid, y_train, y_valid = train_test_split(
+    x_train_full, y_train_full
+)
+
+scaler = StandardScaler()
+
+x_train = scaler.fit_transform(x_train)
+x_valid = scaler.transform(x_valid)
+x_test = scaler.transform(x_test)
+
+print("Training Data Shape:", x_train.shape)
+print("Testing Data Shape:", x_test.shape)
+print("Validation Data Shape:", x_valid.shape)
+
+
+# PART B - WIDE AND DEEP MODEL
+
+print("\nPART B: WIDE AND DEEP MODEL")
+
+input_A = keras.layers.Input(shape=[5], name="wide_input")
+input_B = keras.layers.Input(shape=[6], name="deep_input")
+
+hidden1 = keras.layers.Dense(30, activation="relu")(input_B)
+hidden2 = keras.layers.Dense(30, activation="relu")(hidden1)
+
+concat = keras.layers.concatenate([input_A, hidden2])
+
+output = keras.layers.Dense(1, name="output")(concat)
+
+model = keras.Model(inputs=[input_A, input_B], outputs=[output])
+
+model.compile(loss="mse", optimizer="sgd")
+
+X_train_A, X_train_B = x_train[:, :5], x_train[:, 2:]
+X_valid_A, X_valid_B = x_valid[:, :5], x_valid[:, 2:]
+X_test_A, X_test_B = x_test[:, :5], x_test[:, 2:]
+
+X_new_A, X_new_B = X_test_A[:3], X_test_B[:3]
+
+print("\nTraining Wide and Deep Model...")
+
+history = model.fit(
+    (X_train_A, X_train_B), y_train,
+    epochs=20,
+    validation_data=((X_valid_A, X_valid_B), y_valid)
+)
+
+print("\nWide and Deep Model Evaluation:")
+mse_test = model.evaluate((X_test_A, X_test_B), y_test)
+
+print("Mean Squared Error:", mse_test)
+
+y_pred = model.predict((X_new_A, X_new_B))
+
+print("\nPredictions:")
+print(y_pred)
+
+
+# PART C - HANDLING MULTIPLE INPUTS
+
+print("\nPART C: HANDLING MULTIPLE INPUTS")
+
+from keras.layers import Dense
+from tensorflow import keras
+
+input_ = keras.layers.Input(shape=x_train.shape[1:])
+
+h1 = keras.layers.Dense(30, activation="relu")(input_)
+h2 = keras.layers.Dense(30, activation="relu")(h1)
+
+concat = keras.layers.Concatenate()([input_, h2])
+
+output = keras.layers.Dense(1)(concat)
+
+model = keras.Model(inputs=[input_], outputs=[output])
+
+model.compile(loss='mse', optimizer='adam')
+
+print("\nTraining Multiple Inputs Model...")
+
+history = model.fit(
+    x_train, y_train,
+    epochs=20,
+    validation_data=(x_valid, y_valid)
+)
+
+print("\nMultiple Inputs Model Evaluation:")
+
+mse_test = model.evaluate(x_test, y_test)
+
+print("Mean Squared Error:", mse_test)
+
+x_new = x_test[:3]
+
+y_pred = model.predict(x_new)
+
+print("\nPredictions:")
+print(y_pred)
+
+
+# PART D - MULTIPLE INPUTS WITH AUXILIARY OUTPUT
+
+print("\nPART D: MULTIPLE INPUTS WITH AUXILIARY OUTPUT")
+
+input_A = keras.layers.Input(shape=[5], name="wide_input")
+input_B = keras.layers.Input(shape=[6], name="deep_input")
+
+hidden1 = keras.layers.Dense(30, activation='relu')(input_B)
+hidden2 = keras.layers.Dense(30, activation='relu')(hidden1)
+
+concat = keras.layers.concatenate([input_A, hidden2])
+
+output = keras.layers.Dense(1, name="main_op")(concat)
+
+aux_output = keras.layers.Dense(1, name="aux_output")(hidden2)
+
+model = keras.Model(
+    inputs=[input_A, input_B],
+    outputs=[output, aux_output]
+)
+
+model.compile(
+    loss=["mse", "mse"],
+    loss_weights=[0.9, 0.1],
+    optimizer="sgd"
+)
+
+print("\nTraining Auxiliary Output Model...")
+
+history = model.fit(
+    [X_train_A, X_train_B],
+    [y_train, y_train],
+    epochs=20,
+    validation_data=(
+        [X_valid_A, X_valid_B],
+        [y_valid, y_valid]
+    )
+)
+
+print("\nAuxiliary Model Evaluation:")
+
+total_loss, main_loss, aux_loss = model.evaluate(
+    [X_test_A, X_test_B],
+    [y_test, y_test]
+)
+
+print("Total Loss:", total_loss)
+print("Main Loss:", main_loss)
+print("Auxiliary Loss:", aux_loss)
+
+y_pred_main, y_pred_aux = model.predict([X_new_A, X_new_B])
+
+print("\nMain Output Predictions:")
+print(y_pred_main)
+
+print("\nAuxiliary Output Predictions:")
+print(y_pred_aux)
+
+
+#RNN Sentiment Analysis
+
+import numpy as np
+import matplotlib.pyplot as plt
+import tensorflow as tf
+from tensorflow.keras.datasets import imdb
+from tensorflow.keras.preprocessing.sequence import pad_sequences
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Embedding, SimpleRNN, Dense
+
+VOCAB_SIZE = 10000
+MAX_LEN = 200
+
+(x_train, y_train), (x_test, y_test) = imdb.load_data(num_words=VOCAB_SIZE)
+
+x_train = pad_sequences(x_train, maxlen=MAX_LEN)
+x_test = pad_sequences(x_test, maxlen=MAX_LEN)
+
+print("\nTrain shape:", x_train.shape, "Test shape:", x_test.shape)
+
+model = Sequential([
+    tf.keras.Input(shape=(MAX_LEN,)),
+    Embedding(input_dim=VOCAB_SIZE, output_dim=32),
+    SimpleRNN(32),
+    Dense(1, activation="sigmoid")
+])
+
+print("\nModel Summary:")
+model.summary()
+
+model.compile(
+    optimizer="adam",
+    loss="binary_crossentropy",
+    metrics=["accuracy"]
+)
+
+print("\nTraining RNN Model...")
+
+history = model.fit(
+    x_train,
+    y_train,
+    epochs=5,
+    batch_size=128,
+    validation_split=0.2
+)
+
+test_loss, test_acc = model.evaluate(x_test, y_test, verbose=0)
+
+print("\nRNN Test Accuracy: %.4f" % test_acc)
+print("RNN Test Loss: %.4f" % test_loss)
+
+print("\nDisplaying Accuracy and Loss Graphs...")
+
+plt.figure(figsize=(10, 4))
+
+plt.subplot(1, 2, 1)
+plt.plot(history.history["accuracy"], label="train_acc")
+plt.plot(history.history["val_accuracy"], label="val_acc")
+plt.title("RNN Accuracy")
+plt.xlabel("Epoch")
+plt.legend()
+
+plt.subplot(1, 2, 2)
+plt.plot(history.history["loss"], label="train_loss")
+plt.plot(history.history["val_loss"], label="val_loss")
+plt.title("RNN Loss")
+plt.xlabel("Epoch")
+plt.legend()
+
+plt.tight_layout()
+plt.show()
+
+
+#LSTM Sentiment Analysis
+
+import numpy as np
+import matplotlib.pyplot as plt
+import tensorflow as tf
+from tensorflow.keras.datasets import imdb
+from tensorflow.keras.preprocessing.sequence import pad_sequences
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Embedding, LSTM, Dense
+
+VOCAB_SIZE = 10000
+MAX_LEN = 200
+
+(x_train, y_train), (x_test, y_test) = imdb.load_data(
+    num_words=VOCAB_SIZE
+)
+
+x_train = pad_sequences(x_train, maxlen=MAX_LEN)
+x_test = pad_sequences(x_test, maxlen=MAX_LEN)
+
+print("Train shape:", x_train.shape, "Test shape:", x_test.shape)
+
+model = Sequential([
+    tf.keras.Input(shape=(MAX_LEN,)),
+    Embedding(input_dim=VOCAB_SIZE, output_dim=32),
+    LSTM(32),
+    Dense(1, activation="sigmoid")
+])
+
+model.compile(
+    optimizer="adam",
+    loss="binary_crossentropy",
+    metrics=["accuracy"]
+)
+
+print("\nModel Summary:")
+model.summary()
+
+print("\nTraining LSTM Model...")
+
+history = model.fit(
+    x_train,
+    y_train,
+    epochs=5,
+    batch_size=128,
+    validation_split=0.2
+)
+
+test_loss, test_acc = model.evaluate(x_test, y_test, verbose=0)
+
+print("\nLSTM Test Accuracy: %.4f" % test_acc)
+print("LSTM Test Loss: %.4f" % test_loss)
+
+print("\nDisplaying Accuracy and Loss Graphs...")
+
+plt.figure(figsize=(10, 4))
+
+plt.subplot(1, 2, 1)
+plt.plot(history.history["accuracy"], label="train_acc")
+plt.plot(history.history["val_accuracy"], label="val_acc")
+plt.title("LSTM Accuracy")
+plt.xlabel("Epoch")
+plt.legend()
+
+plt.subplot(1, 2, 2)
+plt.plot(history.history["loss"], label="train_loss")
+plt.plot(history.history["val_loss"], label="val_loss")
+plt.title("LSTM Loss")
+plt.xlabel("Epoch")
+plt.legend()
+
+plt.tight_layout()
+plt.show()
+
+
+# CNN Fashion MNIST Classification
+
+import tensorflow as tf
+from tensorflow import keras
+import numpy as np
+import matplotlib.pyplot as plt
+
+
+fashion_mnist = keras.datasets.fashion_mnist
+
+(X_train_full, y_train_full), (X_test, y_test) = fashion_mnist.load_data()
+
+X_valid, X_train = X_train_full[:5000] / 255.0, X_train_full[5000:] / 255.0
+
+y_valid, y_train = y_train_full[:5000], y_train_full[5000:]
+
+X_test = X_test.astype("float32") / 255.0
+
+class_names = [
+    "T-shirt/top", "Trouser", "Pullover", "Dress", "Coat",
+    "Sandal", "Shirt", "Sneaker", "Bag", "Ankle boot"
+]
+
+X_train_cnn = np.expand_dims(X_train, axis=-1)
+X_valid_cnn = np.expand_dims(X_valid, axis=-1)
+X_test_cnn = np.expand_dims(X_test, axis=-1)
+
+print("Training Shape:", X_train_cnn.shape)
+print("Validation Shape:", X_valid_cnn.shape)
+print("Testing Shape:", X_test_cnn.shape)
+
+
+model = keras.models.Sequential([
+    keras.layers.Input(shape=(28, 28, 1)),
+    keras.layers.Conv2D(32, kernel_size=(3, 3), activation="relu"),
+    keras.layers.MaxPooling2D(pool_size=(2, 2)),
+    keras.layers.Conv2D(64, kernel_size=(3, 3), activation="relu"),
+    keras.layers.MaxPooling2D(pool_size=(2, 2)),
+    keras.layers.Flatten(),
+    keras.layers.Dense(128, activation="relu"),
+    keras.layers.Dropout(0.5),
+    keras.layers.Dense(10, activation="softmax")
+])
+
+
+print("\nModel Summary:")
+model.summary()
+
+
+model.compile(
+    optimizer=keras.optimizers.Adam(learning_rate=0.001),
+    loss="sparse_categorical_crossentropy",
+    metrics=["accuracy"]
+)
+
+
+early_stopping = keras.callbacks.EarlyStopping(
+    monitor="val_loss",
+    patience=2,
+    restore_best_weights=True
+)
+
+
+print("\nTraining CNN Model...")
+
+history = model.fit(
+    X_train_cnn,
+    y_train,
+    epochs=10,
+    batch_size=128,
+    validation_data=(X_valid_cnn, y_valid),
+    callbacks=[early_stopping],
+    verbose=1
+)
+
+
+print("\nEvaluating CNN Model...")
+
+test_loss, test_accuracy = model.evaluate(
+    X_test_cnn, y_test,
+    batch_size=128,
+    verbose=1
+)
+
+print("\nCNN Test Accuracy: %.4f" % test_accuracy)
+print("CNN Test Loss: %.4f" % test_loss)
+
+
+print("\nDisplaying Accuracy and Loss Graphs...")
+
+plt.figure(figsize=(10, 4))
+
+plt.subplot(1, 2, 1)
+plt.plot(history.history["accuracy"], label="train_acc")
+plt.plot(history.history["val_accuracy"], label="val_acc")
+plt.title("CNN Accuracy")
+plt.xlabel("Epoch")
+plt.legend()
+
+plt.subplot(1, 2, 2)
+plt.plot(history.history["loss"], label="train_loss")
+plt.plot(history.history["val_loss"], label="val_loss")
+plt.title("CNN Loss")
+plt.xlabel("Epoch")
+plt.legend()
+
+plt.tight_layout()
+plt.show()
+
+
+print("\nPredicting First 3 Images...")
+
+predictions = model.predict(X_test_cnn[:3])
+
+y_pred = np.argmax(predictions, axis=1)
+
+print("\nPredicted Class Numbers:")
+print(y_pred)
+
+print("\nPredicted Class Names:")
+print(np.array(class_names)[y_pred])
+
+print("\nActual Class Numbers:")
+print(y_test[:3])
+
+print("\nActual Class Names:")
+print(np.array(class_names)[y_test[:3]])
