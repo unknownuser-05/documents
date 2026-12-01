@@ -1,0 +1,80 @@
+#DJ
+from qiskit import QuantumCircuit
+from qiskit_aer import AerSimulator
+from qiskit.visualization import plot_histogram
+
+def dj_oracle(n, case):
+
+    oracle = QuantumCircuit(n + 1)
+    ancilla = n
+
+    if case == 1:
+        pass
+    elif case == 2:
+        oracle.cx(0, ancilla)
+    elif case == 3:
+        oracle.x(ancilla)
+        oracle.cx(0, ancilla)
+    elif case == 4:
+        oracle.x(ancilla)
+
+    return oracle
+
+
+for case in [1, 2, 3, 4]:
+    print("Case:", case)
+    display(dj_oracle(1, case).draw("mpl"))
+
+def deutsch_jozsa_circuit(n, case):
+
+    qc = QuantumCircuit(n + 1, n)
+
+    qc.x(n)
+    qc.h(range(n + 1))
+    qc.barrier()
+
+    qc.compose(dj_oracle(n, case), inplace=True)
+    qc.barrier()
+
+    qc.h(range(n))
+    qc.measure(range(n), range(n))
+
+    return qc
+
+n = 1
+cases = [1, 2, 3, 4]
+
+circuits = [deutsch_jozsa_circuit(n, case) for case in cases]
+
+for i, case in enumerate(cases):
+    print("Case:", case)
+    display(circuits[i].draw("mpl"))
+
+def classify(counts, n):
+
+    zero_string = "0" * n
+
+    if zero_string in counts:
+        return "Constant"
+    else:
+        return "Balanced"
+
+result = AerSimulator().run(circuits, shots=100).result()
+
+all_counts = []
+
+for i, case in enumerate(cases):
+
+    counts = result.get_counts(i)
+    all_counts.append(counts)
+
+    print("Case:", case)
+    print("Measurement counts:", counts)
+    print("The function is:", classify(counts, n))
+    print()
+
+display(plot_histogram(
+    all_counts,
+    legend=["Case 1", "Case 2", "Case 3", "Case 4"],
+    title="Deutsch-Jozsa Algorithm"
+))
