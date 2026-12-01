@@ -1,0 +1,912 @@
+----------------------------------------------------------------------------
+#Teleportation
+from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
+from qiskit_aer import AerSimulator
+from qiskit.visualization import plot_histogram, array_to_latex
+from qiskit.result import marginal_distribution
+from qiskit.circuit.library import UGate
+from math import pi
+import random
+
+qubit = QuantumRegister(1, "Q")
+ebit0 = QuantumRegister(1, "A")
+ebit1 = QuantumRegister(1, "B")
+
+a = ClassicalRegister(1, "a")
+b = ClassicalRegister(1, "b")
+
+protocol = QuantumCircuit(qubit, ebit0, ebit1, a, b)
+
+protocol.h(ebit0)
+protocol.cx(ebit0, ebit1)
+protocol.barrier()
+
+protocol.cx(qubit, ebit0)
+protocol.h(qubit)
+protocol.barrier()
+
+protocol.measure(ebit0, a)
+protocol.measure(qubit, b)
+protocol.barrier()
+
+with protocol.if_test((a, 1)):
+    protocol.x(ebit1)
+
+with protocol.if_test((b, 1)):
+    protocol.z(ebit1)
+
+display(protocol.draw(output="mpl"))
+
+random_gate = UGate(
+    theta=random.random() * 2 * pi,
+    phi=random.random() * 2 * pi,
+    lam=random.random() * 2 * pi,
+)
+
+display(array_to_latex(random_gate.to_matrix()))
+
+test = QuantumCircuit(qubit, ebit0, ebit1, a, b)
+
+test.append(random_gate, qubit)
+test.barrier()
+
+test = test.compose(protocol)
+test.barrier()
+
+test.append(random_gate.inverse(), ebit1)
+result = ClassicalRegister(1, "Result")
+test.add_register(result)
+test.measure(ebit1, result)
+
+display(test.draw(output="mpl"))
+
+result = AerSimulator().run(test).result()
+statistics = result.get_counts()
+display(plot_histogram(statistics))
+
+filtered_statistics = marginal_distribution(statistics, [2])
+display(plot_histogram(filtered_statistics))
+
+
+--------------------------------------------------------------------------
+#SuperDense Coding
+from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
+from qiskit_aer import AerSimulator
+from qiskit.visualization import plot_histogram, array_to_latex
+from qiskit.result import marginal_distribution
+from qiskit.circuit.library import UGate
+from math import pi
+import random
+
+c = "1"
+d = "0"
+
+protocol = QuantumCircuit(2)
+
+protocol.h(0)
+protocol.cx(0, 1)
+protocol.barrier()
+
+if d == "1":
+    protocol.z(0)
+if c == "1":
+    protocol.x(0)
+protocol.barrier()
+
+protocol.cx(0, 1)
+protocol.h(0)
+protocol.measure_all()
+
+display(protocol.draw(output="mpl"))
+
+result = AerSimulator().run(protocol).result()
+statistics = result.get_counts()
+
+for outcome, frequency in statistics.items():
+    print(f"Measured {outcome} with frequency {frequency}")
+
+display(plot_histogram(statistics))
+
+
+--------------------------------------------------------------------------
+#SuperDense Coding (RBG) Coin Flip
+from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
+from qiskit_aer import AerSimulator
+from qiskit.visualization import plot_histogram, array_to_latex
+from qiskit.result import marginal_distribution
+from qiskit.circuit.library import UGate
+from math import pi
+import random
+
+rbg = QuantumRegister(1, "coin")
+ebit0 = QuantumRegister(1, "A")
+ebit1 = QuantumRegister(1, "B")
+
+Alice_c = ClassicalRegister(1, "Alice c")
+Alice_d = ClassicalRegister(1, "Alice d")
+
+test = QuantumCircuit(rbg, ebit0, ebit1, Alice_d, Alice_c)
+
+test.h(ebit0)
+test.cx(ebit0, ebit1)
+test.barrier()
+
+test.h(rbg)
+test.measure(rbg, Alice_c)
+test.h(rbg)
+test.measure(rbg, Alice_d)
+test.barrier()
+
+with test.if_test((Alice_d, 1), label="Z"):
+    test.z(ebit0)
+with test.if_test((Alice_c, 1), label="X"):
+    test.x(ebit0)
+test.barrier()
+
+test.cx(ebit0, ebit1)
+test.h(ebit0)
+test.barrier()
+
+Bob_c = ClassicalRegister(1, "Bob c")
+Bob_d = ClassicalRegister(1, "Bob d")
+test.add_register(Bob_d)
+test.add_register(Bob_c)
+test.measure(ebit0, Bob_d)
+test.measure(ebit1, Bob_c)
+
+display(test.draw(output="mpl"))
+
+result = AerSimulator().run(test).result()
+statistics = result.get_counts()
+display(plot_histogram(statistics))
+
+
+
+--------------------------------------------------------------------------
+#DJ
+from qiskit import QuantumCircuit
+from qiskit_aer import AerSimulator
+from qiskit.visualization import plot_histogram
+
+def dj_oracle(n, case):
+
+    oracle = QuantumCircuit(n + 1)
+    ancilla = n
+
+    if case == 1:
+        pass
+    elif case == 2:
+        oracle.cx(0, ancilla)
+    elif case == 3:
+        oracle.x(ancilla)
+        oracle.cx(0, ancilla)
+    elif case == 4:
+        oracle.x(ancilla)
+
+    return oracle
+
+
+for case in [1, 2, 3, 4]:
+    print("Case:", case)
+    display(dj_oracle(1, case).draw("mpl"))
+
+def deutsch_jozsa_circuit(n, case):
+
+    qc = QuantumCircuit(n + 1, n)
+
+    qc.x(n)
+    qc.h(range(n + 1))
+    qc.barrier()
+
+    qc.compose(dj_oracle(n, case), inplace=True)
+    qc.barrier()
+
+    qc.h(range(n))
+    qc.measure(range(n), range(n))
+
+    return qc
+
+n = 1
+cases = [1, 2, 3, 4]
+
+circuits = [deutsch_jozsa_circuit(n, case) for case in cases]
+
+for i, case in enumerate(cases):
+    print("Case:", case)
+    display(circuits[i].draw("mpl"))
+
+def classify(counts, n):
+
+    zero_string = "0" * n
+
+    if zero_string in counts:
+        return "Constant"
+    else:
+        return "Balanced"
+
+result = AerSimulator().run(circuits, shots=100).result()
+
+all_counts = []
+
+for i, case in enumerate(cases):
+
+    counts = result.get_counts(i)
+    all_counts.append(counts)
+
+    print("Case:", case)
+    print("Measurement counts:", counts)
+    print("The function is:", classify(counts, n))
+    print()
+
+display(plot_histogram(
+    all_counts,
+    legend=["Case 1", "Case 2", "Case 3", "Case 4"],
+    title="Deutsch-Jozsa Algorithm"
+))
+
+
+
+-------------------------------------------------------------------------
+#Bit Flip
+import numpy as np
+from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister, transpile
+from qiskit_aer import AerSimulator
+from qiskit.visualization import plot_histogram
+
+def bitflip_circuit(error_qubit=None):
+
+    q = QuantumRegister(3, "q")
+    anc = QuantumRegister(2, "anc")
+    syn = ClassicalRegister(2, "syndrome")
+    out = ClassicalRegister(3, "out")
+
+    qc = QuantumCircuit(q, anc, syn, out)
+
+    qc.ry(0.9, 0)
+    qc.cx(0, 1)
+    qc.cx(0, 2)
+
+    if error_qubit is not None:
+        qc.x(error_qubit)
+
+    qc.barrier()
+
+    qc.cx(0, 3)
+    qc.cx(1, 3)
+    qc.cx(1, 4)
+    qc.cx(2, 4)
+
+    qc.measure(3, syn[0])
+    qc.measure(4, syn[1])
+
+    qc.barrier()
+
+    with qc.if_test((syn, 1)):
+        qc.x(0)
+
+    with qc.if_test((syn, 2)):
+        qc.x(2)
+
+    with qc.if_test((syn, 3)):
+        qc.x(1)
+
+    qc.barrier()
+
+    qc.measure(q, out)
+
+    return qc
+
+
+backend = AerSimulator()
+
+for error in [None, 0, 1, 2]:
+
+    circuit = bitflip_circuit(error)
+
+    print("Error:", error)
+    display(circuit.draw("mpl", fold=-1))
+
+    compiled_circuit = transpile(circuit, backend)
+
+    result = backend.run(compiled_circuit, shots=1024).result()
+
+    counts = result.get_counts()
+
+    print("Measurement counts:", counts)
+
+    display(plot_histogram(counts))
+
+    print()
+
+
+
+
+-------------------------------------------------------------------------
+#Phase Flip
+import numpy as np
+from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister, transpile
+from qiskit_aer import AerSimulator
+from qiskit.visualization import plot_histogram
+
+def phaseflip_circuit(error_qubit=None):
+
+    q = QuantumRegister(3, "q")
+    anc = QuantumRegister(2, "anc")
+    syn = ClassicalRegister(2, "syndrome")
+    out = ClassicalRegister(3, "out")
+
+    qc = QuantumCircuit(q, anc, syn, out)
+
+    qc.ry(0.9, 0)
+    qc.cx(0, 1)
+    qc.cx(0, 2)
+
+    qc.h([0, 1, 2])
+
+    qc.barrier()
+
+    if error_qubit is not None:
+        qc.z(error_qubit)
+
+    qc.barrier()
+
+    qc.h([0, 1, 2])
+
+    qc.cx(0, 3)
+    qc.cx(1, 3)
+    qc.cx(1, 4)
+    qc.cx(2, 4)
+
+    qc.measure(3, syn[0])
+    qc.measure(4, syn[1])
+
+    qc.h([0, 1, 2])
+
+    qc.barrier()
+
+    with qc.if_test((syn, 1)):
+        qc.z(0)
+
+    with qc.if_test((syn, 2)):
+        qc.z(2)
+
+    with qc.if_test((syn, 3)):
+        qc.z(1)
+
+    qc.barrier()
+
+    qc.h([0, 1, 2])
+
+    qc.measure(q, out)
+
+    return qc
+
+
+backend = AerSimulator()
+
+for error in [None, 0, 1, 2]:
+
+    circuit = phaseflip_circuit(error)
+
+    print("Error:", error)
+    display(circuit.draw("mpl", fold=-1))
+
+    compiled_circuit = transpile(circuit, backend)
+
+    result = backend.run(compiled_circuit, shots=1024).result()
+
+    counts = result.get_counts()
+
+    print("Measurement counts:", counts)
+
+    display(plot_histogram(counts))
+
+    print()
+
+
+
+--------------------------------------------------------------------------
+#Four Bell States
+#Phi +
+import numpy as np
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import Statevector
+from qiskit.visualization import plot_bloch_multivector
+
+qc = QuantumCircuit(2)
+
+qc.h(0)
+qc.cx(0,1)
+
+display(qc.draw("mpl"))
+
+bell_phi_plus = Statevector.from_instruction(qc)
+
+print("Bell State |Phi+>:")
+display(bell_phi_plus.draw("latex"))
+
+print("Probabilities:")
+print(bell_phi_plus.probabilities_dict())
+
+plot_bloch_multivector(bell_phi_plus)
+
+#Phi -
+import numpy as np
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import Statevector
+from qiskit.visualization import plot_bloch_multivector
+
+qc1 = QuantumCircuit(2)
+
+qc1.h(0)
+qc1.cx(0,1)
+qc1.z(0)
+
+display(qc1.draw("mpl"))
+
+bell_phi_minus = Statevector.from_instruction(qc1)
+
+print("Bell State |Phi->:")
+display(bell_phi_minus.draw("latex"))
+
+print("Probabilities:")
+print(bell_phi_minus.probabilities_dict())
+
+plot_bloch_multivector(bell_phi_minus)
+
+#Psi +
+import numpy as np
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import Statevector
+from qiskit.visualization import plot_bloch_multivector
+
+qc2 = QuantumCircuit(2)
+
+qc2.h(0)
+qc2.cx(0,1)
+qc2.x(1)
+
+display(qc2.draw("mpl"))
+
+bell_psi_plus = Statevector.from_instruction(qc2)
+
+print("Bell State |Psi+>:")
+display(bell_psi_plus.draw("latex"))
+
+print("Probabilities:")
+print(bell_psi_plus.probabilities_dict())
+
+plot_bloch_multivector(bell_psi_plus)
+
+#Psi -
+import numpy as np
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import Statevector
+from qiskit.visualization import plot_bloch_multivector
+
+qc4 = QuantumCircuit(2)
+
+qc4.h(0)
+qc4.cx(0,1)
+qc4.x(1)
+qc4.z(1)
+
+display(qc4.draw("mpl"))
+
+bell_psi_minus = Statevector.from_instruction(qc4)
+
+print("Bell State |Psi->:")
+display(bell_psi_minus.draw("latex"))
+
+print("Probabilities:")
+print(bell_psi_minus.probabilities_dict())
+
+plot_bloch_multivector(bell_psi_minus)
+
+
+#Four Bell States using fake backend
+from qiskit import QuantumCircuit, transpile
+from qiskit_aer import AerSimulator
+from qiskit_ibm_runtime.fake_provider import FakeManilaV2
+from qiskit.visualization import plot_histogram
+import matplotlib.pyplot as plt
+
+backend = FakeManilaV2()
+
+simulator = AerSimulator.from_backend(backend)
+
+qc_phi_plus = QuantumCircuit(2,2)
+qc_phi_plus.h(0)
+qc_phi_plus.cx(0,1)
+qc_phi_plus.measure([0,1],[0,1])
+
+qc_phi_minus = QuantumCircuit(2,2)
+qc_phi_minus.h(0)
+qc_phi_minus.cx(0,1)
+qc_phi_minus.z(0)
+qc_phi_minus.measure([0,1],[0,1])
+
+qc_psi_plus = QuantumCircuit(2,2)
+qc_psi_plus.h(0)
+qc_psi_plus.cx(0,1)
+qc_psi_plus.x(1)
+qc_psi_plus.measure([0,1],[0,1])
+
+qc_psi_minus = QuantumCircuit(2,2)
+qc_psi_minus.h(0)
+qc_psi_minus.cx(0,1)
+qc_psi_minus.x(1)
+qc_psi_minus.z(1)
+qc_psi_minus.measure([0,1],[0,1])
+
+circuits = [
+    qc_phi_plus,
+    qc_phi_minus,
+    qc_psi_plus,
+    qc_psi_minus
+]
+
+for circuit in circuits:
+    transpiled_circuit = transpile(circuit,backend)
+
+    job = simulator.run(transpiled_circuit, shots=1024)
+
+    result = job.result()
+
+    counts = result.get_counts()
+
+    print(counts)
+
+    display(plot_histogram(counts))
+    plt.show()
+
+
+----------------------------------------------------------------------------
+#GHZ State
+import numpy as np
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import Statevector
+from qiskit.visualization import plot_bloch_multivector
+
+qc = QuantumCircuit(3)
+
+qc.h(0)
+qc.cx(0,1)
+qc.cx(1,2)
+
+display(qc.draw("mpl"))
+
+ghz_state = Statevector.from_instruction(qc)
+
+print("GHZ State:")
+display(ghz_state.draw("latex"))
+
+print("Probabilities:")
+print(ghz_state.probabilities_dict())
+
+plot_bloch_multivector(ghz_state)
+
+#GHZ State using fake backend
+from qiskit import QuantumCircuit, transpile
+from qiskit_aer import AerSimulator
+from qiskit_ibm_runtime.fake_provider import FakeManilaV2
+from qiskit.visualization import plot_histogram
+import matplotlib.pyplot as plt
+
+backend = FakeManilaV2()
+
+simulator = AerSimulator.from_backend(backend)
+
+ghz_state = QuantumCircuit(3,3)
+ghz_state.h(0)
+ghz_state.cx(0,1)
+ghz_state.cx(1,2)
+ghz_state.measure([0,1,2],[0,1,2])
+
+display(ghz_state.draw("mpl"))
+
+transpiled_circuit = transpile(ghz_state, backend)
+
+job = simulator.run(transpiled_circuit, shots=1024)
+
+result = job.result()
+
+counts = result.get_counts()
+print(counts)
+
+display(plot_histogram(counts))
+plt.show()
+
+
+-------------------------------------------------------------------
+#Parameterized Gates 
+#RX Gate
+import math
+from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister, transpile
+from qiskit.circuit import Parameter
+from qiskit.quantum_info import Statevector
+from qiskit.visualization import plot_bloch_multivector
+
+theta = Parameter("theta")
+
+qc = QuantumCircuit(1)
+
+qc.rx(theta, 0)
+
+display(qc.draw("mpl"))
+
+print("Circuit Parameters:", qc.parameters)
+
+qc1 = qc.assign_parameters({theta: 0})
+qc2 = qc.assign_parameters({theta: 1.57})
+
+print("theta = 0:")
+display(qc1.draw("mpl"))
+
+state1 = Statevector.from_instruction(qc1)
+print("Statevector:")
+display(state1.draw("latex"))
+
+display(plot_bloch_multivector(state1))
+
+print("theta = 1.57:")
+display(qc2.draw("mpl"))
+
+state2 = Statevector.from_instruction(qc2)
+print("Statevector:")
+display(state2.draw("latex"))
+
+display(plot_bloch_multivector(state2))
+
+#RX Gate using Fake Backend
+from qiskit import QuantumCircuit, transpile
+from qiskit_aer import AerSimulator
+from qiskit_ibm_runtime.fake_provider import FakeManilaV2
+from qiskit.visualization import plot_histogram
+import matplotlib.pyplot as plt
+
+backend = FakeManilaV2()
+
+simulator = AerSimulator.from_backend(backend)
+
+qc1 = QuantumCircuit(1,1)
+qc1.rx(0,0)
+qc1.measure(0,0)
+
+qc2 = QuantumCircuit(1,1)
+qc2.rx(1.57,0)
+qc2.measure(0,0)
+
+circuits = [qc1, qc2]
+
+for circuit in circuits:
+    
+    transpiled_circuit = transpile(circuit, backend)
+
+    job = simulator.run(transpiled_circuit, shots=1024)
+
+    result = job.result()
+
+    counts = result.get_counts()
+    print(counts)
+
+    display(plot_histogram(counts))
+    plt.show()
+
+#RY
+import math
+from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister, transpile
+from qiskit.circuit import Parameter
+from qiskit.quantum_info import Statevector
+from qiskit.visualization import plot_bloch_multivector
+
+theta = Parameter("theta")
+
+qc = QuantumCircuit(1)
+
+qc.ry(theta, 0)
+
+display(qc.draw("mpl"))
+
+print("Circuit Parameters:", qc.parameters)
+
+qc1 = qc.assign_parameters({theta: 0})
+qc2 = qc.assign_parameters({theta: 1.57})
+
+print("theta = 0:")
+display(qc1.draw("mpl"))
+
+state1 = Statevector.from_instruction(qc1)
+print("Statevector:")
+display(state1.draw("latex"))
+
+display(plot_bloch_multivector(state1))
+
+print("theta = 1.57:")
+display(qc2.draw("mpl"))
+
+state2 = Statevector.from_instruction(qc2)
+print("Statevector:")
+display(state2.draw("latex"))
+
+display(plot_bloch_multivector(state2))
+
+#RY Using Fake Backend
+from qiskit import QuantumCircuit, transpile
+from qiskit_aer import AerSimulator
+from qiskit_ibm_runtime.fake_provider import FakeManilaV2
+from qiskit.visualization import plot_histogram
+import matplotlib.pyplot as plt
+
+backend = FakeManilaV2()
+
+simulator = AerSimulator.from_backend(backend)
+
+qc1 = QuantumCircuit(1,1)
+qc1.ry(0,0)
+qc1.measure(0,0)
+
+qc2 = QuantumCircuit(1,1)
+qc2.ry(1.57,0)
+qc2.measure(0,0)
+
+circuits = [qc1, qc2]
+
+for circuit in circuits:
+    
+    transpiled_circuit = transpile(circuit, backend)
+
+    job = simulator.run(transpiled_circuit, shots=1024)
+
+    result = job.result()
+
+    counts = result.get_counts()
+    print(counts)
+
+    display(plot_histogram(counts))
+    plt.show()
+
+#RZ
+import math
+from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister, transpile
+from qiskit.circuit import Parameter
+from qiskit.quantum_info import Statevector
+from qiskit.visualization import plot_bloch_multivector
+
+theta = Parameter("theta")
+
+qc = QuantumCircuit(1)
+
+qc.h(0)
+qc.rz(theta, 0)
+
+display(qc.draw("mpl"))
+
+print("Circuit Parameters:", qc.parameters)
+
+qc1 = qc.assign_parameters({theta: 0})
+qc2 = qc.assign_parameters({theta: 1.57})
+
+print("theta = 0:")
+display(qc1.draw("mpl"))
+
+state1 = Statevector.from_instruction(qc1)
+print("Statevector:")
+display(state1.draw("latex"))
+
+display(plot_bloch_multivector(state1))
+
+print("theta = 1.57:")
+display(qc2.draw("mpl"))
+
+state2 = Statevector.from_instruction(qc2)
+print("Statevector:")
+display(state2.draw("latex"))
+
+display(plot_bloch_multivector(state2))
+
+#RZ Using Fake Backend
+from qiskit import QuantumCircuit, transpile
+from qiskit_aer import AerSimulator
+from qiskit_ibm_runtime.fake_provider import FakeManilaV2
+from qiskit.visualization import plot_histogram
+import matplotlib.pyplot as plt
+
+backend = FakeManilaV2()
+
+simulator = AerSimulator.from_backend(backend)
+
+qc1 = QuantumCircuit(1,1)
+qc1.h(0)
+qc1.rz(0,0)
+qc1.measure(0,0)
+
+qc2 = QuantumCircuit(1,1)
+qc2.h(0)
+qc2.rz(1.57,0)
+qc2.measure(0,0)
+
+circuits = [qc1, qc2]
+
+for circuit in circuits:
+    
+    transpiled_circuit = transpile(circuit, backend)
+
+    job = simulator.run(transpiled_circuit, shots=1024)
+
+    result = job.result()
+
+    counts = result.get_counts()
+    print(counts)
+
+    display(plot_histogram(counts))
+    plt.show()
+
+
+
+----------------------------------------------------------
+#Random Number Generator
+#Random Number Generator with circuit & AerSimulator
+import math
+from qiskit import QuantumCircuit
+from qiskit import QuantumCircuit, transpile
+from qiskit_aer import AerSimulator
+from qiskit.visualization import plot_histogram
+import matplotlib.pyplot as plt
+
+n = 9
+
+m = math.ceil(math.log2(n+1))
+
+print("Number of Qubits:", m)
+print("Possible Outcomes:", 2**m)
+
+qc = QuantumCircuit(m,m)
+
+qc.h(range(m))
+
+qc.measure(range(m),range(m))
+
+display(qc.draw("mpl"))
+
+simulator = AerSimulator()
+
+transpiled_circuit = transpile(qc, simulator)
+
+job = simulator.run(transpiled_circuit, shots=1024)
+
+result = job.result()
+
+counts = result.get_counts()
+print(counts)
+
+display(plot_histogram(counts))
+plt.show()
+
+#Random Number Generator using Fake Backend
+import math
+from qiskit import QuantumCircuit, transpile
+from qiskit_aer import AerSimulator
+from qiskit_ibm_runtime.fake_provider import FakeManilaV2
+from qiskit.visualization import plot_histogram
+import matplotlib.pyplot as plt
+
+backend = FakeManilaV2()
+
+simulator = AerSimulator.from_backend(backend)
+
+randomno_gen = QuantumCircuit(m,m)
+randomno_gen.h(range(m))
+randomno_gen.measure(range(m), range(m))
+
+transpiled_circuit = transpile(randomno_gen, backend)
+
+job = simulator.run(transpiled_circuit, shots=1024)
+
+result = job.result()
+
+counts = result.get_counts()
+print(counts)
+
+display(plot_histogram(counts))
+plt.show()
