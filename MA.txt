@@ -1,0 +1,323 @@
+#Univariate, Bivariate, Multivariate ND
+#Libraries
+install.packages("mvtnorm")
+install.packages("scatterplot3d")
+library(mvtnorm)
+library(scatterplot3d)
+
+#Univariate Normal Distribution
+marks <- c(45,50,55,60,40,65,70,50,55,60)
+marks
+length(marks)
+mean(marks)
+median(marks)
+var(marks)
+sd(marks)
+summary(marks)
+hist(marks, main = "Histogram of Marks", xlab = "Marks", ylab = "No of Students", col = "lightblue")
+boxplot(marks, main = "Boxplot of Marks", col = "navy")
+plot(density(marks), main = "Density Curve", xlab = "Marks", lwd = 2, col = "blue")
+
+#Bivariate Normal Distribution
+mu<-c(65,70)
+mu
+sigma<-matrix(c(100,60,60,144),nrow = 2,byrow = TRUE)
+sigma
+rownames(sigma)<-c("Statistics","Programming")
+colnames(sigma)<-c("Statistics","Programming")
+sigma
+data<-rmvnorm(n=100,mean=mu,sigma = sigma)
+data<-as.data.frame(data)
+names(data)<-c("Statistics","Programming")
+head(data)
+colMeans(data)
+cov(data)
+cor(data)
+plot(data$Statistics, data$Programming, main = "Bivariate Normal Data", xlab = "Statistics", ylab = "Programming", pch = 19)
+abline(lm(Programming ~ Statistics, data = data),lwd = 2)
+
+#Multivariate Nommal Distribution
+mu1<-c(65,70,68)
+mu1
+sigma1<-matrix(c(100,60,50,60,144,55,50,55,81),nrow = 3,byrow = TRUE)
+sigma1
+data1<-rmvnorm(n=100,mean=mu1,sigma = sigma1)
+data1<-as.data.frame(data1)
+names(data1)<-c("Statistics","Programming","Mathematics")
+scatterplot3d(data1$Statistics, data1$Programming, data1$Mathematics, main = "3d Normal Data", xlab = "Statistics", ylab = "Programming", zlab = "Mathematics")
+
+------------------------------------------------------------------------------------------------
+#Hierarchical Clustering
+#Using Students Dataset
+students <- data.frame(Math = c(90, 85, 88, 45, 50, 48, 70, 72, 68), Statistics = c(92, 87, 90, 42, 48, 45, 73, 70, 69))
+students
+plot(students$Math, students$Statistics, main = "Student Performance", xlab = "Mathematics", ylab = "Statistics", pch = 19)
+dist_mat <- as.matrix(dist(students, method = "euclidean"))
+dist_mat
+hc <- hclust(as.dist(dist_mat), method = "average")
+hc
+plot(hc, main = "Hierarchical Clustering Dendrogram", xlab = "Students", ylab = "Height")
+clusters <- cutree(hc, k = 3)
+clusters
+students$Cluster <- clusters
+students
+aggregate(students[, c("Math", "Statistics")], by = list(Cluster = students$Cluster), FUN = mean)
+plot(students$Math, students$Statistics, pch = 19, xlab = "Math", ylab = "Statistics", main = "Student Clusters")
+plot(students$Math, students$Statistics, col = students$Cluster, pch = 19, xlab = "Math", ylab = "Statistics", main = "Student Clusters")
+
+#Using Iris Dataset
+data(iris)
+iris.new = iris[, c("Petal.Length", "Petal.Width")]
+dist_mat = dist(iris.new, method = 'euclidean')
+hierar_cl <- hclust(dist_mat, method = "average")
+plot(hierar_cl)
+abline(h = 1.2, col = "red")
+fit <- cutree(hierar_cl, k = 3)
+table(fit)
+rect.hclust(hierar_cl, k = 3, border = "green")
+
+#Using Iris Dataset using 4 variables
+data(iris)
+iris_4 <- iris[, 1:4]
+dist_mat4 <- dist(iris_4, method = "euclidean")
+hierar_cl4 <- hclust(dist_mat4, method = "average")
+plot(hierar_cl4, main = "Iris Cluster Dendrogram")
+abline(h = 1.5, col = "red")
+fit <- cutree(hierar_cl4, k = 3)
+table(fit)
+rect.hclust(hierar_cl4, k = 3, border = "green")
+
+#Using USAArrests
+data(USArrests)
+dist_us <- dist(USArrests, method = "euclidean")
+hc_single <- hclust(dist_us, method = "single")
+plot(hc_single, main = "Single Linkage Clustering", xlab = "States", ylab = "Height")
+hc_complete <- hclust(dist_us, method = "complete")
+plot(hc_complete, main = "Complete Linkage Clustering", xlab = "States", ylab = "Height")
+hc_average <- hclust(dist_us, method = "average")
+plot(hc_average, main = "Average Linkage Clustering", xlab = "States", ylab = "Height")
+
+----------------------------------------------------------------------------------------------------------------
+#K-Means
+#Using Iris dataset
+data(iris)
+iris_new <- iris[, 1:4]
+data_scaled <- scale(iris_new)
+
+set.seed(240)
+model <- kmeans(data_scaled, centers = 3)
+model$size
+model$cluster
+model$centers
+
+wcss <- numeric(10)
+for (k in 1:10) {
+  km <- kmeans(data_scaled, centers = k, nstart = 25)
+  wcss[k] <- km$tot.withinss
+}
+plot(1:10, wcss, type = "b", xlab = "Number of Clusters (K)", ylab = "Within-Cluster Sum of Squares", main = "Elbow Method")
+abline(v = 3, lty = 2)
+
+------------------------------------------------------------------------------------------------------------------
+#PCA
+#Using Iris dataset
+data(iris)
+iris_data <- iris[, 1:4]
+pca <- prcomp(iris_data, scale. = TRUE)
+summary(pca)
+eigenvalues <- pca$sdev^2
+plot(eigenvalues, type = "b", xlab = "Principal Component", ylab = "Eigenvalues", main = "Scree Plot - Iris")
+plot(pca$x[, 1], pca$x[, 2], col = iris$Species, pch = 19, xlab = "PC1", ylab = "PC2", main = "PCA of Iris Dataset")
+legend("topright", legend = levels(iris$Species), col = 1:3, pch = 19)
+biplot(pca)
+
+#Using USArrests dataset
+data(USArrests)
+pca1 <- prcomp(USArrests, scale. = TRUE)
+summary(pca1)
+plot(pca1$sdev^2, type = "b", xlab = "Principal Component", ylab = "Eigenvalues", main = "Scree Plot - USArrests")
+plot(pca1$x[, 1], pca1$x[, 2], pch = 19, xlab = "PC1", ylab = "PC2", main = "PCA of USArrests Dataset")
+biplot(pca1)
+
+#Using MTcars dataset
+data(mtcars)
+mtcars_data <- mtcars[, 1:4]
+pca2 <- prcomp(mtcars_data, scale. = TRUE)
+summary(pca2)
+plot(pca2$sdev^2, type = "b", xlab = "Principal Component", ylab = "Eigenvalues", main = "Scree Plot - mtcars")
+plot(pca2$x[, 1], pca2$x[, 2], pch = 19, xlab = "PC1", ylab = "PC2", main = "PCA of mtcars Dataset")
+biplot(pca2)
+
+--------------------------------------------------------------------------------------------------------------------
+#Factor Analysis
+install.packages("ltm")
+install.packages("corrplot")
+install.packages("psych")
+library(ltm)
+library(corrplot)
+library(psych)
+
+data <- read.csv(file.choose(), header = TRUE)
+data
+cronbach.alpha(data)
+cronbach.alpha(data, CI = TRUE)
+
+m <- cor(data)
+corrplot(m, method = "circle")
+KMO(data)
+
+fa_model <- factanal(data, factors = 3, rotation = "varimax")
+print(fa_model, digits = 3, cutoff = 0.3)
+
+-----------------------------------------------------------------------------------------------------------------------
+#Dimensionality Reduction using Factor Analysis
+install.packages("psych")
+library(psych)
+
+data <- read.csv(file.choose(), header = TRUE)
+data
+m <- cor(data)
+v <- eigen(m)
+v$values
+plot(v$values, type = "b", xlab = "Factor", ylab = "Eigenvalue", main = "Scree Plot")
+
+f <- factanal(data, factors = 5, rotation = "varimax")
+f
+loads <- f$loadings
+loads
+fa.diagram(loads)
+
+-----------------------------------------------------------------------------------------------------------------------
+#Discriminant Analysis
+install.packages("rattle")
+install.packages("MASS")
+library(rattle)
+library(MASS)
+
+data(wine, package = "rattle")
+str(wine)
+colSums(is.na(wine))
+
+boxplot(wine$Alcohol)
+boxplot(Alcohol ~ Type, data = wine, main = "Alcohol by Wine Type", xlab = "Type", ylab = "Alcohol")
+boxplot(Alcohol ~ Malic, data = wine)
+b <- boxplot(wine[, -1], main = "Chemical Properties of Wine")
+b$out
+
+wine.da <- lda(Type ~ ., data = wine)
+wine.da
+pred.da <- predict(wine.da)
+table(Actual = wine$Type, Predicted = pred.da$class)
+
+-----------------------------------------------------------------------------------------------------------------------
+#LDA & #QDA
+#Libraries
+install.packages("rattle")
+install.packages("MASS")
+library(rattle)
+library(MASS)
+
+#LDA
+data(wine, package = "rattle")
+wine$Type <- as.factor(wine$Type)
+wine.lda <- lda(Type ~ ., data = wine)
+wine.lda
+wine.lda.values <- predict(wine.lda)
+ldahist(data = wine.lda.values$x[, 1], g = wine$Type)
+ldahist(data = wine.lda.values$x[, 2], g = wine$Type)
+plot(wine.lda.values$x[, 1], wine.lda.values$x[, 2], xlab = "LD1", ylab = "LD2", main = "LDA Projection")
+text(wine.lda.values$x[, 1], wine.lda.values$x[, 2], wine$Type, cex = 0.7, pos = 4, col = "red")
+cm_lda <- table(Actual = wine$Type, Predicted = wine.lda.values$class)
+cm_lda
+
+#QDA
+data(wine, package = "rattle")
+wine$Type <- as.factor(wine$Type)
+wine.qda <- qda(Type ~ ., data = wine)
+wine.qda
+qda.values <- predict(wine.qda)
+qda.values
+cm_qda <- table(Actual = wine$Type, Predicted = qda.values$class)
+cm_qda
+
+-----------------------------------------------------------------------------------------------------------------------
+#MANOVA
+#Libraries
+install.packages("mvnormtest")
+install.packages("HSAUR")
+library(mvnormtest)
+library(HSAUR)
+
+#Using turtles dataset for mva normality test
+data<-read.csv(file.choose(),header = TRUE)
+data
+x1=data$Length
+x2=data$Width
+x3=data$Heigth
+x=cbind(x1,x2,x3)
+mshapiro.test(t(x))
+
+#Using Iris dataset
+data(iris)
+iris1 <- iris[, 1:4]
+mshapiro.test(t(iris1))
+f_iris <- manova(cbind(Sepal.Length, Sepal.Width, Petal.Length, Petal.Width) ~ Species, data = iris)
+summary(f_iris, test = "Wilks")
+
+#Using Skulls dataset
+data("skulls", package = "HSAUR")
+x_skulls <- cbind(skulls$mb, skulls$bh, skulls$bl, skulls$nh)
+mshapiro.test(t(x_skulls))
+f_skulls <- manova(x_skulls ~ epoch, data = skulls)
+summary(f_skulls, test = "Wilks")
+
+---------------------------------------------------------------------------------------------------------------------
+#Market Basket
+T1 <- c("Bread", "Milk")
+T2 <- c("Bread", "Milk", "Butter")
+T3 <- c("Bread", "Butter")
+T4 <- c("Milk", "Butter")
+T5 <- c("Bread", "Milk", "Butter")
+transactions <- list(T1, T2, T3, T4, T5)
+
+n <- length(transactions)
+bread <- sum(sapply(transactions, function(x) "Bread" %in% x))
+milk <- sum(sapply(transactions, function(x) "Milk" %in% x))
+butter <- sum(sapply(transactions, function(x) "Butter" %in% x))
+
+cat("Bread:", bread, "\n") 
+cat("Milk:", milk, "\n") 
+cat("Butter:", butter, "\n") 
+
+bread_milk <- sum(sapply(transactions, function(x) all(c("Bread", "Milk") %in% x)))
+support <- bread_milk / n
+confidence <- bread_milk / bread
+lift <- confidence / (milk / n)
+
+cat("Support:", support, "\n")
+cat("Confidence:", confidence, "\n")
+cat("Lift:", lift, "\n")
+
+--------------------------------------------------------------------------------------------------------------------
+#Apriori
+install.packages("arules")
+library(arules)
+
+T1 <- c("Bread", "Milk")
+T2 <- c("Bread", "Milk", "Butter")
+T3 <- c("Bread", "Butter")
+T4 <- c("Milk", "Butter")
+T5 <- c("Bread", "Milk", "Butter")
+
+basket <- list(T1, T2, T3, T4, T5)
+trans <- transactions(basket)
+inspect(trans)
+
+rules <- apriori(trans, parameter = list(support = 0.4, confidence = 0.6, minlen = 2))
+inspect(rules)
+
+rules_sorted <- sort(rules, by = "lift", decreasing = TRUE)
+inspect(rules_sorted)
+
+strong_rules <- subset(rules, lift > 1)
+inspect(strong_rules)
