@@ -1,69 +1,84 @@
-import numpy as np
-from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister, transpile
-from qiskit_aer import AerSimulator
-from qiskit.visualization import plot_histogram
+#TAC
+import re
 
-def bitflip_circuit(error_qubit=None):
+user = input("Enter expression: ")
 
-    q = QuantumRegister(3, "q")
-    anc = QuantumRegister(2, "anc")
-    syn = ClassicalRegister(2, "syndrome")
-    out = ClassicalRegister(3, "out")
+if user.startswith("-"):
+    user = "0" + user
 
-    qc = QuantumCircuit(q, anc, syn, out)
+tokens = re.findall(r'[a-zA-Z]+|\d+|[+\-*/]', user)
 
-    qc.ry(0.9, 0)
-    qc.cx(0, 1)
-    qc.cx(0, 2)
+temp = 1
+left = tokens[0]
 
-    if error_qubit is not None:
-        qc.x(error_qubit)
+for i in range(1, len(tokens), 2):
 
-    qc.barrier()
+    operator = tokens[i]
+    right = tokens[i+1]
 
-    qc.cx(0, 3)
-    qc.cx(1, 3)
-    qc.cx(1, 4)
-    qc.cx(2, 4)
+    print(f"T{temp} = {left} {operator} {right}")
 
-    qc.measure(3, syn[0])
-    qc.measure(4, syn[1])
+    left = f"T{temp}"
+    temp += 1
 
-    qc.barrier()
+print("C =", left)
 
-    with qc.if_test((syn, 1)):
-        qc.x(0)
+-----------------------------------------------------------------------------------------------------
+#Quadraples
+import re
 
-    with qc.if_test((syn, 2)):
-        qc.x(2)
+user = input("Enter expression: ")
 
-    with qc.if_test((syn, 3)):
-        qc.x(1)
+if user.startswith("-"):
+    user = "0" + user
 
-    qc.barrier()
+tokens = re.findall(r'[a-zA-Z]+|\d+|[+\-*/]', user)
 
-    qc.measure(q, out)
+operand = tokens[0::2]
+operator = tokens[1::2]
 
-    return qc
+temp = operand[0]
 
+print("Quadruple")
+print("No.\tOp\tOper1\tOper2\tResult")
 
-backend = AerSimulator()
+for i in range(len(operator)):
 
-for error in [None, 0, 1, 2]:
+    result = "T" + str(i+1)
 
-    circuit = bitflip_circuit(error)
+    print(i, "\t", operator[i], "\t", temp, "\t",
+          operand[i+1], "\t", result)
 
-    print("Error:", error)
-    display(circuit.draw("mpl", fold=-1))
+    temp = result
 
-    compiled_circuit = transpile(circuit, backend)
+print("\nC =", temp)
 
-    result = backend.run(compiled_circuit, shots=1024).result()
+----------------------------------------------------------------------------------------------------
+#Triples
+import re
 
-    counts = result.get_counts()
+user = input("Enter expression: ")
 
-    print("Measurement counts:", counts)
+if user.startswith("-"):
+    user = "0" + user
 
-    display(plot_histogram(counts))
+tokens = re.findall(r'[a-zA-Z]+|\d+|[+\-*/]', user)
 
-    print()
+operand = tokens[0::2]
+operator = tokens[1::2]
+
+print("Triples")
+print("No.\tOp\tOper1\tOper2")
+
+for i in range(len(operator)):
+
+    if i == 0:
+        oper1 = operand[0]
+    else:
+        oper1 = "(" + str(i-1) + ")"
+
+    oper2 = operand[i+1]
+
+    print(i, "\t", operator[i], "\t", oper1, "\t", oper2)
+
+print("\nResult = (" + str(len(operator)-1) + ")")
