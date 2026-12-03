@@ -1,94 +1,349 @@
-#SuperDense Coding
-from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
-from qiskit_aer import AerSimulator
-from qiskit.visualization import plot_histogram, array_to_latex
-from qiskit.result import marginal_distribution
-from qiskit.circuit.library import UGate
-from math import pi
-import random
+#Decision-Making Statements
+#TEXT FILE  (edit accordingly)
+if (age>=18):
+    print("You are eligible to vote.")
+elif (age<18):
+    print("You are not eligible to vote.")
+else:
+    print("Invalid Age.")
 
-c = "1"
-d = "0"
+#IF-ELSE
+import re
 
-protocol = QuantumCircuit(2)
+file = open("text.txt", "r")
+lines = file.readlines()
+file.close()
 
-protocol.h(0)
-protocol.cx(0, 1)
-protocol.barrier()
+valid = True
+if_found = False
+else_found = False
+if_print = False
+else_print = False
 
-if d == "1":
-    protocol.z(0)
-if c == "1":
-    protocol.x(0)
-protocol.barrier()
+for line in lines:
 
-protocol.cx(0, 1)
-protocol.h(0)
-protocol.measure_all()
+    line = line.strip()
 
-display(protocol.draw(output="mpl"))
+    if line == "":
+        continue
 
-result = AerSimulator().run(protocol).result()
-statistics = result.get_counts()
+    if line.startswith("if"):
 
-for outcome, frequency in statistics.items():
-    print(f"Measured {outcome} with frequency {frequency}")
+        if re.match(r'^if\s*\(.+\)\s*:$', line):
+            if_found = True
+        else:
+            print("Error: Invalid IF Statement")
+            valid = False
 
-display(plot_histogram(statistics))
+    elif line.startswith("else"):
 
+        if not if_found:
+            print("Error: ELSE without IF")
+            valid = False
 
---------------------------------------------------------------------------
-#SuperDense Coding (RBG) Coin Flip
-from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
-from qiskit_aer import AerSimulator
-from qiskit.visualization import plot_histogram, array_to_latex
-from qiskit.result import marginal_distribution
-from qiskit.circuit.library import UGate
-from math import pi
-import random
+        elif else_found:
+            print("Error: Multiple ELSE statements")
+            valid = False
 
-rbg = QuantumRegister(1, "coin")
-ebit0 = QuantumRegister(1, "A")
-ebit1 = QuantumRegister(1, "B")
+        elif re.match(r'^else\s*:$', line):
+            else_found = True
 
-Alice_c = ClassicalRegister(1, "Alice c")
-Alice_d = ClassicalRegister(1, "Alice d")
+        else:
+            print("Error: Invalid ELSE Statement")
+            valid = False
 
-test = QuantumCircuit(rbg, ebit0, ebit1, Alice_d, Alice_c)
+    elif line.startswith("print"):
 
-test.h(ebit0)
-test.cx(ebit0, ebit1)
-test.barrier()
+        if not re.match(r'^print\s*\(.*\)\s*$', line):
+            print("Error: Invalid PRINT Statement")
+            valid = False
 
-test.h(rbg)
-test.measure(rbg, Alice_c)
-test.h(rbg)
-test.measure(rbg, Alice_d)
-test.barrier()
+        elif else_found:
+            else_print = True
 
-with test.if_test((Alice_d, 1), label="Z"):
-    test.z(ebit0)
-with test.if_test((Alice_c, 1), label="X"):
-    test.x(ebit0)
-test.barrier()
+        else:
+            if_print = True
 
-test.cx(ebit0, ebit1)
-test.h(ebit0)
-test.barrier()
+if not if_found:
+    print("Error: IF statement missing")
+    valid = False
 
-Bob_c = ClassicalRegister(1, "Bob c")
-Bob_d = ClassicalRegister(1, "Bob d")
-test.add_register(Bob_d)
-test.add_register(Bob_c)
-test.measure(ebit0, Bob_d)
-test.measure(ebit1, Bob_c)
+if not else_found:
+    print("Error: ELSE statement missing")
+    valid = False
 
-display(test.draw(output="mpl"))
+if not if_print:
+    print("Error: Missing PRINT in IF block")
+    valid = False
 
-result = AerSimulator().run(test).result()
-statistics = result.get_counts()
-display(plot_histogram(statistics))
+if not else_print:
+    print("Error: Missing PRINT in ELSE block")
+    valid = False
 
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
 
+#IF
+import re
 
--------------------------------------------------------------------------
+f = open("text.txt", "r")
+text = f.read()
+f.close()
+
+valid = True
+if_found = False
+if_print = False
+
+for line in text.splitlines():
+
+    line = line.strip()
+
+    if line == "":
+        continue
+
+    if line.startswith("if"):
+
+        if re.match(r'^if\s*\(.+\)\s*:$', line):
+            if_found = True
+        else:
+            print("Error: Invalid IF Statement")
+            valid = False
+
+    elif line.startswith("print"):
+
+        if re.match(r'^print\s*\(.*\)\s*$', line):
+            if_print = True
+        else:
+            print("Error: Invalid PRINT Statement")
+            valid = False
+
+if not if_found and not any(line.strip().startswith("if") for line in text.splitlines()):
+    print("Error: IF statement missing")
+    valid = False
+
+if not if_print:
+    print("Error: Missing PRINT in IF block")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
+
+#IF-ELIF-ELSE
+import re
+
+f = open("text.txt", "r")
+lines = f.readlines()
+f.close()
+
+valid = True
+if_found = False
+elif_found = False
+else_found = False
+if_print = False
+elif_print = False
+else_print = False
+
+for line in lines:
+
+    line = line.strip()
+
+    if line == "":
+        continue
+
+    if line.startswith("if"):
+
+        if re.match(r'^if\s*\(.+\)\s*:$', line):
+            if_found = True
+        else:
+            print("Error: Invalid IF Statement")
+            valid = False
+
+    elif line.startswith("elif"):
+
+        if not if_found:
+            print("Error: ELIF without IF")
+            valid = False
+
+        elif else_found:
+            print("Error: ELIF after ELSE")
+            valid = False
+
+        elif re.match(r'^elif\s*\(.+\)\s*:$', line):
+            elif_found = True
+        else:
+            print("Error: Invalid ELIF Statement")
+            valid = False
+
+    elif line.startswith("else"):
+
+        if not if_found:
+            print("Error: ELSE without IF")
+            valid = False
+
+        elif else_found:
+            print("Error: Multiple ELSE statements")
+            valid = False
+
+        elif re.match(r'^else\s*:$', line):
+            else_found = True
+        else:
+            print("Error: Invalid ELSE Statement")
+            valid = False
+
+    elif line.startswith("print"):
+
+        if not re.match(r'^print\s*\(.*\)\s*$', line):
+            print("Error: Invalid PRINT Statement")
+            valid = False
+
+        elif else_found:
+            else_print = True
+
+        elif elif_found:
+            elif_print = True
+
+        else:
+            if_print = True
+
+if not if_found and not any(line.strip().startswith("if") for line in lines):
+    print("Error: IF statement missing")
+    valid = False
+
+if not elif_found:
+    print("Error: ELIF statement missing")
+    valid = False
+
+if not else_found:
+    print("Error: ELSE statement missing")
+    valid = False
+
+if elif_found and not elif_print:
+    print("Error: Missing PRINT in ELIF block")
+    valid = False
+
+if else_found and not else_print:
+    print("Error: Missing PRINT in ELSE block")
+    valid = False
+
+if not if_print:
+    print("Error: Missing PRINT in IF block")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
+
+#NESTED IF
+#TEXT FILE
+if(age>18):
+    if(registered==1):
+        print("Eligible to vote")
+
+#CODE
+#NESTED IF
+import re
+
+f = open("text.txt", "r")
+text = f.read()
+f.close()
+
+valid = True
+if_count = 0
+print_count = 0
+
+for line in text.splitlines():
+
+    line = line.strip()
+
+    if line == "":
+        continue
+
+    if line.startswith("if"):
+
+        if re.match(r'^if\s*\(.+\)\s*:$', line):
+            if_count += 1
+        else:
+            print("Error: Invalid IF Statement")
+            valid = False
+
+    elif line.startswith("print"):
+
+        if re.match(r'^print\s*\(.*\)\s*$', line):
+            print_count += 1
+        else:
+            print("Error: Invalid PRINT Statement")
+            valid = False
+
+if if_count == 0:
+    print("Error: IF statement missing")
+    valid = False
+
+elif if_count < 2:
+    print("Error: Nested IF statement missing")
+    valid = False
+
+if print_count == 0:
+    print("Error: Missing PRINT statement")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
+
+#SWITCH
+#TEXT FILE
+switch(choice)
+{
+    case 1:
+        printf("One");
+        break;
+
+    case 2:
+        printf("Two");
+        break;
+
+    default:
+        printf("Invalid choice");
+}
+
+#CODE
+import re
+
+f = open("text.txt", "r")
+text = f.read()
+f.close()
+
+valid = True
+
+if_found = re.search(r'\bswitch\s*\([^)]+\)\s*', text)
+case_found = re.findall(r'\bcase\s+\w+\s*:', text)
+default_found = re.search(r'\bdefault\s*:', text)
+
+if not if_found:
+    print("Error: Invalid or Missing SWITCH Statement")
+    valid = False
+
+if not case_found:
+    print("Error: CASE statement missing")
+    valid = False
+
+if if_found and text.count("{") == 0:
+    print("Error: Opening Brace Missing")
+    valid = False
+
+if if_found and text.count("}") == 0:
+    print("Error: Closing Brace Missing")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
+
+----------------------------------------------------------------------------------------------------------------------
