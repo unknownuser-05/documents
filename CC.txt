@@ -1,0 +1,812 @@
+#ONE PASS ASSEMBLER
+OPTAB = {
+    "LDA": "00", "STA": "0C", "LDX": "04", "STX": "10",
+    "ADD": "18", "SUB": "1C", "MUL": "20", "DIV": "24",
+    "COMP": "28", "J": "3C", "JEQ": "30", "JLT": "38", "RSUB": "4C"
+}
+
+SYMTAB = {}
+pending = {}
+object_code = []
+
+LC = 0
+START = 0
+
+program = [
+    "COPY START 4000",
+    "FIRST LDA VALUE",
+    "      ADD NUM",
+    "      STA RESULT",
+    "VALUE WORD 50",
+    "NUM WORD 20",
+    "MSG BYTE C'HI'",
+    "FLAG BYTE X'F1'",
+    "RESULT RESB 3",
+    "      END"
+]
+
+for line in program:
+
+    parts = line.split()
+
+    if not parts:
+        continue
+
+    if parts[0] in OPTAB or parts[0] in ["START", "END", "WORD", "RESW","RESB","BYTE"]:
+        label = ""
+        opcode = parts[0]
+        operand = parts[1] if len(parts) > 1 else ""
+    else:
+        label = parts[0]
+        opcode = parts[1]
+        operand = parts[2] if len(parts) > 2 else ""
+
+    if opcode == "START":
+        LC = int(operand, 16)
+        START = LC
+        continue
+
+    if label:
+        SYMTAB[label] = LC
+
+        if label in pending:
+            for i in pending[label]:
+                object_code[i][1] = (
+                    object_code[i][1][:2] + format(LC, "04X")
+                )
+            del pending[label]
+
+    if opcode == "END":
+        break
+
+    if opcode in OPTAB:
+
+        if operand in SYMTAB:
+            code = OPTAB[opcode] + format(SYMTAB[operand], "04X")
+
+        else:
+            code = OPTAB[opcode] + "0000"
+            pending.setdefault(operand, []).append(len(object_code))
+
+        object_code.append([LC, code])
+        LC += 3
+
+    elif opcode == "WORD":
+        code = format(int(operand), "06X")
+        object_code.append([LC, code])
+        LC += 3
+
+    elif opcode == "RESW":
+        LC += 3 * int(operand)
+    
+    elif opcode == "RESB":
+        LC += int(operand)
+    
+    elif opcode == "BYTE":
+        if operand.startswith("C'"):
+            value = operand[2:-1]
+            code = ""
+            
+            for ch in value:
+                code += format(ord(ch), "02X")
+        
+        elif operand.startswith("X'"):
+            code = operand[2:-1].upper()
+            
+        object_code.append([LC, code])
+        LC += len(code) // 2
+            
+if pending:
+    print("Undefined symbols:", list(pending.keys()))
+
+else:
+    print("\nSYMBOL TABLE")
+    print("Symbol\tAddress")
+
+    for s, a in SYMTAB.items():
+        print(s, "\t", format(a, "04X"))
+
+    print("\nOBJECT CODE")
+    print("Address\tCode")
+
+    for address, code in object_code:
+        print(format(address, "04X"), "\t", code)
+
+    print("\nProgram Length:", format(LC - START, "04X"))
+
+-----------------------------------------------------------------------------------------------------------------------
+#SYMBOL TABLE CONSTRUCTION
+#TEXT FILE
+int a;
+float b;
+char c;
+
+a = 10;
+b = 20;
+c = a;
+d = a + b;
+
+#CODE 
+import re
+
+file_name = "program.txt"
+
+with open(file_name, "r") as file:
+    code = file.read()
+
+symbol_table = []
+
+for line_no, line in enumerate(code.splitlines(), 1):
+
+    pattern = r'\b(int|float|char)\s+(\w+)\s*;'
+    matches = re.findall(pattern, line)
+
+    for datatype, name in matches:
+        symbol_table.append({
+            "name": name,
+            "lc": line_no,
+            "used": 0,
+            "defined": 1,
+            "value": "-",
+            "datatype": datatype
+        })
+
+for line_no, line in enumerate(code.splitlines(), 1):
+
+    matches = re.findall(r'(\w+)\s*=\s*([^;]+);', line)
+
+    for name, expression in matches:
+
+        found = False
+
+        for s in symbol_table:
+            if s["name"] == name:
+                s["value"] = expression.strip().strip("'\"")
+                s["used"] = 1
+                found = True
+
+        if not found:
+            symbol_table.append({
+                "name": name,
+                "lc": line_no,
+                "used": 1,
+                "defined": 0,
+                "value": expression.strip(),
+                "datatype": "-"
+            })
+
+        for s in symbol_table:
+            if re.search(r'\b' + re.escape(s["name"]) + r'\b', expression):
+                s["used"] = 1
+
+values = {}
+
+for s in symbol_table:
+    try:
+        values[s["name"]] = float(s["value"])
+    except (ValueError, TypeError):
+        pass
+
+for s in symbol_table:
+    try:
+        if re.search(r'[a-zA-Z_]', s["value"]):
+            expression = s["value"]
+
+            for name, value in values.items():
+                expression = re.sub(
+                    r'\b' + re.escape(name) + r'\b',
+                    str(value),
+                    expression
+                )
+
+            s["value"] = str(eval(expression, {"__builtins__": {}}))
+    except:
+        pass
+
+print("\nSYMBOL TABLE")
+print("Name\tLC\tUsed\tDefined\tValue\tDatatype")
+
+for s in symbol_table:
+    print(s["name"], "\t", s["lc"], "\t",
+          s["used"], "\t", s["defined"], "\t",
+          s["value"], "\t", s["datatype"])
+
+----------------------------------------------------------------------------------------------------------------------
+#Decision-Making Statements
+#TEXT FILE  (edit accordingly)
+if (age>=18):
+    print("You are eligible to vote.")
+elif (age<18):
+    print("You are not eligible to vote.")
+else:
+    print("Invalid Age.")
+
+#IF-ELSE
+import re
+
+file = open("text.txt", "r")
+lines = file.readlines()
+file.close()
+
+valid = True
+if_found = False
+else_found = False
+if_print = False
+else_print = False
+
+for line in lines:
+
+    line = line.strip()
+
+    if line == "":
+        continue
+
+    if line.startswith("if"):
+
+        if re.match(r'^if\s*\(.+\)\s*:$', line):
+            if_found = True
+        else:
+            print("Error: Invalid IF Statement")
+            valid = False
+
+    elif line.startswith("else"):
+
+        if not if_found:
+            print("Error: ELSE without IF")
+            valid = False
+
+        elif else_found:
+            print("Error: Multiple ELSE statements")
+            valid = False
+
+        elif re.match(r'^else\s*:$', line):
+            else_found = True
+
+        else:
+            print("Error: Invalid ELSE Statement")
+            valid = False
+
+    elif line.startswith("print"):
+
+        if not re.match(r'^print\s*\(.*\)\s*$', line):
+            print("Error: Invalid PRINT Statement")
+            valid = False
+
+        elif else_found:
+            else_print = True
+
+        else:
+            if_print = True
+
+if not if_found:
+    print("Error: IF statement missing")
+    valid = False
+
+if not else_found:
+    print("Error: ELSE statement missing")
+    valid = False
+
+if not if_print:
+    print("Error: Missing PRINT in IF block")
+    valid = False
+
+if not else_print:
+    print("Error: Missing PRINT in ELSE block")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
+
+#IF
+import re
+
+f = open("text.txt", "r")
+text = f.read()
+f.close()
+
+valid = True
+if_found = False
+if_print = False
+
+for line in text.splitlines():
+
+    line = line.strip()
+
+    if line == "":
+        continue
+
+    if line.startswith("if"):
+
+        if re.match(r'^if\s*\(.+\)\s*:$', line):
+            if_found = True
+        else:
+            print("Error: Invalid IF Statement")
+            valid = False
+
+    elif line.startswith("print"):
+
+        if re.match(r'^print\s*\(.*\)\s*$', line):
+            if_print = True
+        else:
+            print("Error: Invalid PRINT Statement")
+            valid = False
+
+if not if_found and not any(line.strip().startswith("if") for line in text.splitlines()):
+    print("Error: IF statement missing")
+    valid = False
+
+if not if_print:
+    print("Error: Missing PRINT in IF block")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
+
+#IF-ELIF-ELSE
+import re
+
+f = open("text.txt", "r")
+lines = f.readlines()
+f.close()
+
+valid = True
+if_found = False
+elif_found = False
+else_found = False
+if_print = False
+elif_print = False
+else_print = False
+
+for line in lines:
+
+    line = line.strip()
+
+    if line == "":
+        continue
+
+    if line.startswith("if"):
+
+        if re.match(r'^if\s*\(.+\)\s*:$', line):
+            if_found = True
+        else:
+            print("Error: Invalid IF Statement")
+            valid = False
+
+    elif line.startswith("elif"):
+
+        if not if_found:
+            print("Error: ELIF without IF")
+            valid = False
+
+        elif else_found:
+            print("Error: ELIF after ELSE")
+            valid = False
+
+        elif re.match(r'^elif\s*\(.+\)\s*:$', line):
+            elif_found = True
+        else:
+            print("Error: Invalid ELIF Statement")
+            valid = False
+
+    elif line.startswith("else"):
+
+        if not if_found:
+            print("Error: ELSE without IF")
+            valid = False
+
+        elif else_found:
+            print("Error: Multiple ELSE statements")
+            valid = False
+
+        elif re.match(r'^else\s*:$', line):
+            else_found = True
+        else:
+            print("Error: Invalid ELSE Statement")
+            valid = False
+
+    elif line.startswith("print"):
+
+        if not re.match(r'^print\s*\(.*\)\s*$', line):
+            print("Error: Invalid PRINT Statement")
+            valid = False
+
+        elif else_found:
+            else_print = True
+
+        elif elif_found:
+            elif_print = True
+
+        else:
+            if_print = True
+
+if not if_found and not any(line.strip().startswith("if") for line in lines):
+    print("Error: IF statement missing")
+    valid = False
+
+if not elif_found:
+    print("Error: ELIF statement missing")
+    valid = False
+
+if not else_found:
+    print("Error: ELSE statement missing")
+    valid = False
+
+if elif_found and not elif_print:
+    print("Error: Missing PRINT in ELIF block")
+    valid = False
+
+if else_found and not else_print:
+    print("Error: Missing PRINT in ELSE block")
+    valid = False
+
+if not if_print:
+    print("Error: Missing PRINT in IF block")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
+
+#NESTED IF
+#TEXT FILE
+if(age>18):
+    if(registered==1):
+        print("Eligible to vote")
+
+#CODE
+#NESTED IF
+import re
+
+f = open("text.txt", "r")
+text = f.read()
+f.close()
+
+valid = True
+if_count = 0
+print_count = 0
+
+for line in text.splitlines():
+
+    line = line.strip()
+
+    if line == "":
+        continue
+
+    if line.startswith("if"):
+
+        if re.match(r'^if\s*\(.+\)\s*:$', line):
+            if_count += 1
+        else:
+            print("Error: Invalid IF Statement")
+            valid = False
+
+    elif line.startswith("print"):
+
+        if re.match(r'^print\s*\(.*\)\s*$', line):
+            print_count += 1
+        else:
+            print("Error: Invalid PRINT Statement")
+            valid = False
+
+if if_count == 0:
+    print("Error: IF statement missing")
+    valid = False
+
+elif if_count < 2:
+    print("Error: Nested IF statement missing")
+    valid = False
+
+if print_count == 0:
+    print("Error: Missing PRINT statement")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
+
+#SWITCH
+#TEXT FILE
+switch(choice)
+{
+    case 1:
+        printf("One");
+        break;
+
+    case 2:
+        printf("Two");
+        break;
+
+    default:
+        printf("Invalid choice");
+}
+
+#CODE
+import re
+
+f = open("text.txt", "r")
+text = f.read()
+f.close()
+
+valid = True
+
+if_found = re.search(r'\bswitch\s*\([^)]+\)\s*', text)
+case_found = re.findall(r'\bcase\s+\w+\s*:', text)
+default_found = re.search(r'\bdefault\s*:', text)
+
+if not if_found:
+    print("Error: Invalid or Missing SWITCH Statement")
+    valid = False
+
+if not case_found:
+    print("Error: CASE statement missing")
+    valid = False
+
+if if_found and text.count("{") == 0:
+    print("Error: Opening Brace Missing")
+    valid = False
+
+if if_found and text.count("}") == 0:
+    print("Error: Closing Brace Missing")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
+
+----------------------------------------------------------------------------------------------------------------------
+#Looping Statements
+#FOR
+#TEXT FILE
+for i in range(5):
+    print(i)
+
+#CODE
+import re
+
+file = open("text.txt", "r")
+lines = file.readlines()
+file.close()
+
+valid = True
+for_found = False
+body_found = False
+
+for line in lines:
+
+    line = line.strip()
+
+    if line == "":
+        continue
+
+    if line.startswith("for"):
+
+        if for_found:
+            print("Error: Multiple FOR statements")
+            valid = False
+
+        elif re.match(r'^for\s+[a-zA-Z_]\w*\s+in\s+range\s*\(.*\)\s*:$', line):
+            for_found = True
+
+        else:
+            print("Error: Invalid FOR statement")
+            valid = False
+
+    elif for_found:
+
+        if line.startswith("print"):
+            if re.match(r'^print\s*\(.*\)\s*$', line):
+                body_found = True
+            else:
+                print("Error: Invalid PRINT statement")
+                valid = False
+        else:
+            body_found = True
+
+if not for_found and not any(line.strip().startswith("for") for line in lines):
+    print("Error: FOR statement missing")
+    valid = False
+
+if for_found and not body_found:
+    print("Error: FOR loop body missing")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
+
+#WHILE
+#TEXT FILE
+while i<5:
+    print(i)
+
+#CODE
+import re
+
+f = open("text.txt", "r")
+lines = f.readlines()
+f.close()
+
+valid = True
+while_found = False
+body_found = False
+
+for line in lines:
+
+    line = line.strip()
+
+    if line == "":
+        continue
+
+    if line.startswith("while"):
+
+        if re.match(r'^while\s+.+\s*:$', line):
+            while_found = True
+        else:
+            print("Error: Invalid WHILE statement")
+            valid = False
+
+    elif while_found:
+
+        if line.startswith("print"):
+            if re.match(r'^print\s*\(.*\)\s*$', line):
+                body_found = True
+            else:
+                print("Error: Invalid PRINT statement")
+                valid = False
+        else:
+            body_found = True
+
+if not while_found and not any(line.strip().startswith("while") for line in lines):
+    print("Error: WHILE statement missing")
+    valid = False
+
+if while_found and not body_found:
+    print("Error: WHILE loop body missing")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
+
+#DO-WHILE
+#TEXT FILE
+do
+{
+    printf("Hello");
+}
+while(i<5);
+
+#CODE
+import re
+
+f = open("text.txt", "r")
+text = f.read()
+f.close()
+
+valid = True
+
+do_found = re.search(r'\bdo\s*\{', text)
+while_found = re.search(r'\}\s*while\s*\(.+\)\s*;', text)
+
+if not do_found:
+    print("Error: DO statement missing")
+    valid = False
+
+if not while_found:
+    print("Error: Invalid or Missing WHILE statement")
+    valid = False
+
+if text.count("{") == 0:
+    print("Error: Opening Brace Missing")
+    valid = False
+
+if text.count("}") == 0:
+    print("Error: Closing Brace Missing")
+    valid = False
+
+if text.count("{") != text.count("}"):
+    print("Error: Mismatched Braces")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
+
+-----------------------------------------------------------------------------------------------------
+#TAC
+import re
+
+user = input("Enter expression: ")
+
+if user.startswith("-"):
+    user = "0" + user
+
+tokens = re.findall(r'[a-zA-Z]+|\d+|[+\-*/]', user)
+
+temp = 1
+left = tokens[0]
+
+for i in range(1, len(tokens), 2):
+
+    operator = tokens[i]
+    right = tokens[i+1]
+
+    print(f"T{temp} = {left} {operator} {right}")
+
+    left = f"T{temp}"
+    temp += 1
+
+print("C =", left)
+
+-----------------------------------------------------------------------------------------------------
+#Quadraples
+import re
+
+user = input("Enter expression: ")
+
+if user.startswith("-"):
+    user = "0" + user
+
+tokens = re.findall(r'[a-zA-Z]+|\d+|[+\-*/]', user)
+
+operand = tokens[0::2]
+operator = tokens[1::2]
+
+temp = operand[0]
+
+print("Quadruple")
+print("No.\tOp\tOper1\tOper2\tResult")
+
+for i in range(len(operator)):
+
+    result = "T" + str(i+1)
+
+    print(i, "\t", operator[i], "\t", temp, "\t",
+          operand[i+1], "\t", result)
+
+    temp = result
+
+print("\nC =", temp)
+
+----------------------------------------------------------------------------------------------------
+#Triples
+import re
+
+user = input("Enter expression: ")
+
+if user.startswith("-"):
+    user = "0" + user
+
+tokens = re.findall(r'[a-zA-Z]+|\d+|[+\-*/]', user)
+
+operand = tokens[0::2]
+operator = tokens[1::2]
+
+print("Triples")
+print("No.\tOp\tOper1\tOper2")
+
+for i in range(len(operator)):
+
+    if i == 0:
+        oper1 = operand[0]
+    else:
+        oper1 = "(" + str(i-1) + ")"
+
+    oper2 = operand[i+1]
+
+    print(i, "\t", operator[i], "\t", oper1, "\t", oper2)
+
+print("\nResult = (" + str(len(operator)-1) + ")")
+
+------------------------------------------------------------------------------------------------
+
