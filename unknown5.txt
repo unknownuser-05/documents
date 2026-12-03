@@ -1,80 +1,160 @@
-#DJ
-from qiskit import QuantumCircuit
-from qiskit_aer import AerSimulator
-from qiskit.visualization import plot_histogram
+#Looping Statements
+#FOR
+#TEXT FILE
+for i in range(5):
+    print(i)
 
-def dj_oracle(n, case):
+#CODE
+import re
 
-    oracle = QuantumCircuit(n + 1)
-    ancilla = n
+file = open("text.txt", "r")
+lines = file.readlines()
+file.close()
 
-    if case == 1:
-        pass
-    elif case == 2:
-        oracle.cx(0, ancilla)
-    elif case == 3:
-        oracle.x(ancilla)
-        oracle.cx(0, ancilla)
-    elif case == 4:
-        oracle.x(ancilla)
+valid = True
+for_found = False
+body_found = False
 
-    return oracle
+for line in lines:
 
+    line = line.strip()
 
-for case in [1, 2, 3, 4]:
-    print("Case:", case)
-    display(dj_oracle(1, case).draw("mpl"))
+    if line == "":
+        continue
 
-def deutsch_jozsa_circuit(n, case):
+    if line.startswith("for"):
 
-    qc = QuantumCircuit(n + 1, n)
+        if for_found:
+            print("Error: Multiple FOR statements")
+            valid = False
 
-    qc.x(n)
-    qc.h(range(n + 1))
-    qc.barrier()
+        elif re.match(r'^for\s+[a-zA-Z_]\w*\s+in\s+range\s*\(.*\)\s*:$', line):
+            for_found = True
 
-    qc.compose(dj_oracle(n, case), inplace=True)
-    qc.barrier()
+        else:
+            print("Error: Invalid FOR statement")
+            valid = False
 
-    qc.h(range(n))
-    qc.measure(range(n), range(n))
+    elif for_found:
 
-    return qc
+        if line.startswith("print"):
+            if re.match(r'^print\s*\(.*\)\s*$', line):
+                body_found = True
+            else:
+                print("Error: Invalid PRINT statement")
+                valid = False
+        else:
+            body_found = True
 
-n = 1
-cases = [1, 2, 3, 4]
+if not for_found and not any(line.strip().startswith("for") for line in lines):
+    print("Error: FOR statement missing")
+    valid = False
 
-circuits = [deutsch_jozsa_circuit(n, case) for case in cases]
+if for_found and not body_found:
+    print("Error: FOR loop body missing")
+    valid = False
 
-for i, case in enumerate(cases):
-    print("Case:", case)
-    display(circuits[i].draw("mpl"))
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
 
-def classify(counts, n):
+#WHILE
+#TEXT FILE
+while i<5:
+    print(i)
 
-    zero_string = "0" * n
+#CODE
+import re
 
-    if zero_string in counts:
-        return "Constant"
-    else:
-        return "Balanced"
+f = open("text.txt", "r")
+lines = f.readlines()
+f.close()
 
-result = AerSimulator().run(circuits, shots=100).result()
+valid = True
+while_found = False
+body_found = False
 
-all_counts = []
+for line in lines:
 
-for i, case in enumerate(cases):
+    line = line.strip()
 
-    counts = result.get_counts(i)
-    all_counts.append(counts)
+    if line == "":
+        continue
 
-    print("Case:", case)
-    print("Measurement counts:", counts)
-    print("The function is:", classify(counts, n))
-    print()
+    if line.startswith("while"):
 
-display(plot_histogram(
-    all_counts,
-    legend=["Case 1", "Case 2", "Case 3", "Case 4"],
-    title="Deutsch-Jozsa Algorithm"
-))
+        if re.match(r'^while\s+.+\s*:$', line):
+            while_found = True
+        else:
+            print("Error: Invalid WHILE statement")
+            valid = False
+
+    elif while_found:
+
+        if line.startswith("print"):
+            if re.match(r'^print\s*\(.*\)\s*$', line):
+                body_found = True
+            else:
+                print("Error: Invalid PRINT statement")
+                valid = False
+        else:
+            body_found = True
+
+if not while_found and not any(line.strip().startswith("while") for line in lines):
+    print("Error: WHILE statement missing")
+    valid = False
+
+if while_found and not body_found:
+    print("Error: WHILE loop body missing")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
+
+#DO-WHILE
+#TEXT FILE
+do
+{
+    printf("Hello");
+}
+while(i<5);
+
+#CODE
+import re
+
+f = open("text.txt", "r")
+text = f.read()
+f.close()
+
+valid = True
+
+do_found = re.search(r'\bdo\s*\{', text)
+while_found = re.search(r'\}\s*while\s*\(.+\)\s*;', text)
+
+if not do_found:
+    print("Error: DO statement missing")
+    valid = False
+
+if not while_found:
+    print("Error: Invalid or Missing WHILE statement")
+    valid = False
+
+if text.count("{") == 0:
+    print("Error: Opening Brace Missing")
+    valid = False
+
+if text.count("}") == 0:
+    print("Error: Closing Brace Missing")
+    valid = False
+
+if text.count("{") != text.count("}"):
+    print("Error: Mismatched Braces")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
