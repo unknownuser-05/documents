@@ -1,944 +1,417 @@
-#ONE PASS ASSEMBLER
-OPTAB = {
-    "LDA": "00", "STA": "0C", "LDX": "04", "STX": "10",
-    "ADD": "18", "SUB": "1C", "MUL": "20", "DIV": "24",
-    "COMP": "28", "J": "3C", "JEQ": "30", "JLT": "38", "RSUB": "4C"
-}
+# ============================================================
+# 1. STOPWORD REMOVAL + PORTER STEMMING
+# ============================================================
+import nltk
+import re
+from nltk.stem import PorterStemmer
+from nltk.corpus import stopwords
+from pathlib import Path as pt
 
-SYMTAB = {}
-pending = {}
-object_code = []
+nltk.download("stopwords")
 
-LC = 0
-START = 0
+stop_words = set(stopwords.words("english"))
+ps = PorterStemmer()
 
-program = [
-    "COPY START 4000",
-    "FIRST LDA VALUE",
-    "      ADD NUM",
-    "      STA RESULT",
-    "VALUE WORD 50",
-    "NUM WORD 20",
-    "MSG BYTE C'HI'",
-    "FLAG BYTE X'F1'",
-    "RESULT RESB 3",
-    "      END"
+user = input("Enter your query: ")
+
+print("\nOriginal Text:")
+print(user)
+
+words = re.findall(r"\b[a-z]+\b", user.lower())
+
+filtered_words = []
+for word in words:
+    if word not in stop_words:
+        filtered_words.append(word)
+
+print("\nAfter Stopword Removal:")
+print(filtered_words)
+
+stemmed_words = []
+for word in filtered_words:
+    stemmed_words.append(ps.stem(word))
+
+print("\nStemmed Words:")
+print(stemmed_words)
+
+stemmed_text = " ".join(stemmed_words)
+
+with open("stemmed1.txt", "w") as file:
+    file.write(stemmed_text)
+
+print("\nStemmed Text:")
+print(stemmed_text)
+print("\nOutput saved in stemmed1.txt")
+
+
+# ============================================================
+# 2. INCIDENCE MATRIX + BOOLEAN RETRIEVAL
+# ============================================================
+from pathlib import Path as pt
+
+filepath1 = pt("incident_doc1.txt")
+with filepath1.open("r") as file:
+    doc1 = file.read()
+
+filepath2 = pt("incident_doc2.txt")
+with filepath2.open("r") as file:
+    doc2 = file.read()
+
+documents = [doc1, doc2]
+
+print("\nDocuments:")
+print(documents)
+
+words = []
+for doc in documents:
+    for word in doc.lower().split():
+        word = word.strip(".,!?")
+        if word not in words:
+            words.append(word)
+
+print("\n" + "Word".ljust(20) + "Doc1".ljust(10) + "Doc2")
+
+for word in words:
+    row = word.ljust(20)
+    for doc in documents:
+        doc_words = doc.lower().replace(".", "").replace(",", "").split()
+        if word in doc_words:
+            row += "1".ljust(10)
+        else:
+            row += "0".ljust(10)
+    print(row)
+
+user = input("\nEnter your query: ").lower()
+query_words = user.split()
+
+print("\nDocuments matching your query:")
+for i, doc in enumerate(documents, 1):
+    doc_words = doc.lower().replace(".", "").replace(",", "").split()
+    if all(word in doc_words for word in query_words):
+        print("Document", i, ":", doc)
+
+
+# ============================================================
+# 3. TF-IDF + COSINE SIMILARITY (MULTIPLE DOCUMENTS)
+# ============================================================
+import nltk
+import numpy as np
+from pathlib import Path
+from nltk.corpus import stopwords
+from nltk.tokenize import word_tokenize
+
+nltk.download("stopwords")
+nltk.download("punkt")
+nltk.download("punkt_tab")
+
+stop_words = set(stopwords.words("english"))
+
+def read_documents(paths):
+    documents = []
+    for path in paths:
+        text = Path(path).read_text(encoding="utf-8")
+        tokens = word_tokenize(text.lower())
+        filtered_tokens = [
+            word for word in tokens
+            if word.isalpha() and word not in stop_words
+        ]
+        documents.append(filtered_tokens)
+    return documents
+
+def calculate_tf(documents):
+    vocabulary = sorted(set(
+        word
+        for doc in documents
+        for word in doc
+    ))
+    tf_matrix = np.zeros((len(vocabulary), len(documents)))
+    for i, word in enumerate(vocabulary):
+        for j, doc in enumerate(documents):
+            tf_matrix[i][j] = (
+                doc.count(word) / len(doc)
+                if len(doc) > 0 else 0
+            )
+    return vocabulary, tf_matrix
+
+def calculate_idf(documents, vocabulary):
+    N = len(documents)
+    idf_matrix = np.zeros((len(vocabulary), 1))
+    for i, word in enumerate(vocabulary):
+        df = sum(1 for doc in documents if word in doc)
+        idf_matrix[i][0] = np.log(N / df)
+    return idf_matrix
+
+def calculate_tfidf(tf, idf):
+    tfidf_matrix = tf * idf
+    return tfidf_matrix
+
+def cosine_similarity(tfidf, doc1, doc2):
+    A = tfidf[:, doc1]
+    B = tfidf[:, doc2]
+    dot_product = np.dot(A, B)
+    magnitude_A = np.linalg.norm(A)
+    magnitude_B = np.linalg.norm(B)
+    if magnitude_A == 0 or magnitude_B == 0:
+        return 0
+    similarity = dot_product / (magnitude_A * magnitude_B)
+    return similarity
+
+paths = [
+    "docs/doc1.txt",
+    "docs/doc2.txt",
+    "docs/doc3.txt",
+    "docs/doc4.txt"
 ]
 
-for line in program:
+docs = read_documents(paths)
+vocabulary, tf = calculate_tf(docs)
+idf = calculate_idf(docs, vocabulary)
+tfidf = calculate_tfidf(tf, idf)
 
-    parts = line.split()
+print("\nDocuments:")
+print(docs)
+print("\nVocabulary:")
+print(vocabulary)
+print("\nTF Matrix:")
+print(tf)
+print("\nIDF Matrix:")
+print(idf)
+print("\nTF-IDF Matrix:")
+print(tfidf)
 
-    if not parts:
-        continue
+for i in range(len(docs)):
+    for j in range(i + 1, len(docs)):
+        similarity = cosine_similarity(tfidf, i, j)
+        print(f"Doc {i+1} and Doc {j+1}: {similarity:.4f}")
 
-    if parts[0] in OPTAB or parts[0] in ["START", "END", "WORD", "RESW","RESB","BYTE"]:
-        label = ""
-        opcode = parts[0]
-        operand = parts[1] if len(parts) > 1 else ""
-    else:
-        label = parts[0]
-        opcode = parts[1]
-        operand = parts[2] if len(parts) > 2 else ""
+# ============================================================
+# 4. K-GRAM + EDIT DISTANCE
+# ============================================================
+# K-Gram: enter a word/string and choose K.
+user = input("\nEnter your word for K-Gram: ")
 
-    if opcode == "START":
-        LC = int(operand, 16)
-        START = LC
-        continue
+edit = user.replace(" ", "$")
+dollar = "$"
+edited = dollar + edit + dollar
 
-    if label:
-        SYMTAB[label] = LC
+print("Statement:", user)
+k = int(input("Enter value of K = "))
+print("K value:", k)
 
-        if label in pending:
-            for i in pending[label]:
-                object_code[i][1] = (
-                    object_code[i][1][:2] + format(LC, "04X")
-                )
-            del pending[label]
+for i in range(len(edited) - k + 1):
+    print(edited[i:i+k])
 
-    if opcode == "END":
-        break
+print("Edit Statement:", edit)
+print("Edited Statement with dollar at the start and end:", edited)
 
-    if opcode in OPTAB:
+# Edit Distance: your dynamic-programming code.
+s1 = input("\nEnter the first string for Edit Distance: ")
+s2 = input("Enter the second string for Edit Distance: ")
 
-        if operand in SYMTAB:
-            code = OPTAB[opcode] + format(SYMTAB[operand], "04X")
+m = len(s1)
+n = len(s2)
 
+dp = [[0] * (n + 1) for _ in range(m + 1)]
+
+for i in range(m + 1):
+    dp[i][0] = i
+
+for j in range(n + 1):
+    dp[0][j] = j
+
+for i in range(1, m + 1):
+    for j in range(1, n + 1):
+        if s1[i-1] == s2[j-1]:
+            dp[i][j] = dp[i-1][j-1]
         else:
-            code = OPTAB[opcode] + "0000"
-            pending.setdefault(operand, []).append(len(object_code))
+            dp[i][j] = 1 + min(
+                dp[i][j-1],
+                dp[i-1][j],
+                dp[i-1][j-1]
+            )
 
-        object_code.append([LC, code])
-        LC += 3
+print("\nFirst String:", s1)
+print("Second String:", s2)
+print("\nDP Matrix:")
+for row in dp:
+    print(row)
+print("Edit Distance:", dp[m][n])
 
-    elif opcode == "WORD":
-        code = format(int(operand), "06X")
-        object_code.append([LC, code])
-        LC += 3
 
-    elif opcode == "RESW":
-        LC += 3 * int(operand)
-    
-    elif opcode == "RESB":
-        LC += int(operand)
-    
-    elif opcode == "BYTE":
-        if operand.startswith("C'"):
-            value = operand[2:-1]
-            code = ""
-            
-            for ch in value:
-                code += format(ord(ch), "02X")
-        
-        elif operand.startswith("X'"):
-            code = operand[2:-1].upper()
-            
-        object_code.append([LC, code])
-        LC += len(code) // 2
-            
-if pending:
-    print("Undefined symbols:", list(pending.keys()))
+# ============================================================
+# 5. SOUNDEX + EDIT DISTANCE
+# ============================================================
+def soundex_generator(token):
+    token = token.upper()
+    soundex = token[0]
 
-else:
-    print("\nSYMBOL TABLE")
-    print("Symbol\tAddress")
+    dictionary = {
+        "BFPV": "1",
+        "CGJKQSXZ": "2",
+        "DT": "3",
+        "L": "4",
+        "MN": "5",
+        "R": "6",
+        "AEIOUHWY": "0"
+    }
 
-    for s, a in SYMTAB.items():
-        print(s, "\t", format(a, "04X"))
+    for char in token[1:]:
+        for key in dictionary.keys():
+            if char in key:
+                code = dictionary[key]
+                if code != "0":
+                    if code != soundex[-1]:
+                        soundex += code
 
-    print("\nOBJECT CODE")
-    print("Address\tCode")
+    soundex = soundex[:4].ljust(4, "0")
+    return soundex
 
-    for address, code in object_code:
-        print(format(address, "04X"), "\t", code)
+word1 = input("\nEnter first word for Soundex: ")
+word2 = input("Enter second word for Soundex: ")
 
-    print("\nProgram Length:", format(LC - START, "04X"))
+code1 = soundex_generator(word1)
+code2 = soundex_generator(word2)
 
------------------------------------------------------------------------------------------------------------------------
-#SYMBOL TABLE CONSTRUCTION
-#TEXT FILE
-int a;
-float b;
-char c;
+print("Soundex Code 1:", code1)
+print("Soundex Code 2:", code2)
 
-a = 10;
-b = 20;
-c = a;
-d = a + b;
+# Apply your Edit Distance algorithm to the two Soundex codes.
+s1 = code1
+s2 = code2
+m = len(s1)
+n = len(s2)
 
-#CODE 
-import re
+dp = [[0] * (n + 1) for _ in range(m + 1)]
 
-file_name = "program.txt"
+for i in range(m + 1):
+    dp[i][0] = i
+for j in range(n + 1):
+    dp[0][j] = j
 
-with open(file_name, "r") as file:
-    code = file.read()
+for i in range(1, m + 1):
+    for j in range(1, n + 1):
+        if s1[i-1] == s2[j-1]:
+            dp[i][j] = dp[i-1][j-1]
+        else:
+            dp[i][j] = 1 + min(
+                dp[i][j-1],
+                dp[i-1][j],
+                dp[i-1][j-1]
+            )
 
-symbol_table = []
+print("Edit Distance between Soundex codes:", dp[m][n])
 
-for line_no, line in enumerate(code.splitlines(), 1):
+# ============================================================
+# 6. WEB CRAWLER + PAGERANK
+# ============================================================
+# Install once in a separate Jupyter cell if needed:
+# !pip install requests beautifulsoup4
 
-    pattern = r'\b(int|float|char)\s+(\w+)\s*;'
-    matches = re.findall(pattern, line)
+import requests
+import json
+from bs4 import BeautifulSoup
+from urllib.parse import urljoin, urlparse
+from collections import deque
 
-    for datatype, name in matches:
-        symbol_table.append({
-            "name": name,
-            "lc": line_no,
-            "used": 0,
-            "defined": 1,
-            "value": "-",
-            "datatype": datatype
-        })
+def web_crawler(start_url, max_pages=10):
+    visited = set()
+    queue = deque([start_url])
+    crawled_data = []
 
-for line_no, line in enumerate(code.splitlines(), 1):
+    domain = urlparse(start_url).netloc
+    headers = {"User-Agent": "Mozilla/5.0"}
 
-    matches = re.findall(r'(\w+)\s*=\s*([^;]+);', line)
+    while queue and len(visited) < max_pages:
+        url = queue.popleft()
+        if url in visited:
+            continue
+        try:
+            response = requests.get(
+                url,
+                headers=headers,
+                timeout=10
+            )
+            response.raise_for_status()
+            if "text/html" not in response.headers.get("Content-Type", ""):
+                continue
 
-    for name, expression in matches:
+            visited.add(url)
+            soup = BeautifulSoup(response.text, "html.parser")
 
-        found = False
+            for tag in soup(["script", "style", "nav", "footer"]):
+                tag.decompose()
 
-        for s in symbol_table:
-            if s["name"] == name:
-                s["value"] = expression.strip().strip("'\"")
-                s["used"] = 1
-                found = True
+            title = soup.title.get_text(strip=True) if soup.title else ""
+            text = soup.get_text(separator=" ", strip=True)
+            links = []
 
-        if not found:
-            symbol_table.append({
-                "name": name,
-                "lc": line_no,
-                "used": 1,
-                "defined": 0,
-                "value": expression.strip(),
-                "datatype": "-"
+            for anchor in soup.find_all("a", href=True):
+                link = urljoin(url, anchor["href"])
+                parsed_link = urlparse(link)
+
+                if parsed_link.scheme in ["http", "https"] and parsed_link.netloc == domain:
+                    link = parsed_link._replace(fragment="").geturl()
+                    if link not in visited and link not in queue:
+                        queue.append(link)
+                    links.append(link)
+
+            crawled_data.append({
+                "url": url,
+                "title": title,
+                "text": text,
+                "links": links
             })
 
-        for s in symbol_table:
-            if re.search(r'\b' + re.escape(s["name"]) + r'\b', expression):
-                s["used"] = 1
+            print("Crawled:", url)
 
-values = {}
+        except requests.RequestException as e:
+            print("Error:", url, e)
 
-for s in symbol_table:
-    try:
-        values[s["name"]] = float(s["value"])
-    except (ValueError, TypeError):
-        pass
+    with open("crawled_data.json", "w", encoding="utf-8") as file:
+        json.dump(crawled_data, file, indent=4, ensure_ascii=False)
 
-for s in symbol_table:
-    try:
-        if re.search(r'[a-zA-Z_]', s["value"]):
-            expression = s["value"]
+    return crawled_data
 
-            for name, value in values.items():
-                expression = re.sub(
-                    r'\b' + re.escape(name) + r'\b',
-                    str(value),
-                    expression
-                )
+start_url = input("\nEnter starting URL: ")
+data = web_crawler(start_url, max_pages=10)
 
-            s["value"] = str(eval(expression, {"__builtins__": {}}))
-    except:
-        pass
+print("\nTotal pages crawled:", len(data))
+print("Data saved to crawled_data.json")
 
-print("\nSYMBOL TABLE")
-print("Name\tLC\tUsed\tDefined\tValue\tDatatype")
+# Build the pages dictionary from the links collected by the crawler.
+# Keep only links that were successfully crawled.
+crawled_urls = {item["url"] for item in data}
+pages = {}
 
-for s in symbol_table:
-    print(s["name"], "\t", s["lc"], "\t",
-          s["used"], "\t", s["defined"], "\t",
-          s["value"], "\t", s["datatype"])
+for item in data:
+    pages[item["url"]] = [
+        link for link in item["links"]
+        if link in crawled_urls and link != item["url"]
+    ]
 
-----------------------------------------------------------------------------------------------------------------------
-#Decision-Making Statements
-#TEXT FILE  (edit accordingly)
-if (age>=18):
-    print("You are eligible to vote.")
-elif (age<18):
-    print("You are not eligible to vote.")
+# Your PageRank calculation, using the crawler's pages dictionary.
+d = 0.85
+N = len(pages)
+rank = {}
+
+if N > 0:
+    for page in pages:
+        rank[page] = 1 / N
+
+    for iteration in range(100):
+        new_rank = {}
+        for page in pages:
+            new_rank[page] = (1 - d) / N
+            for other_page in pages:
+                if page in pages[other_page]:
+                    outgoing_links = len(pages[other_page])
+                    if outgoing_links > 0:
+                        new_rank[page] += (
+                            d * rank[other_page] / outgoing_links
+                        )
+        rank = new_rank
+
+    print("\nPageRank:")
+    print(rank)
 else:
-    print("Invalid Age.")
-
-#IF-ELSE
-import re
-
-file = open("text.txt", "r")
-lines = file.readlines()
-file.close()
-
-valid = True
-if_found = False
-else_found = False
-if_print = False
-else_print = False
-
-for line in lines:
-
-    line = line.strip()
-
-    if line == "":
-        continue
-
-    if line.startswith("if"):
-
-        if re.match(r'^if\s*\(.+\)\s*:$', line):
-            if_found = True
-        else:
-            print("Error: Invalid IF Statement")
-            valid = False
-
-    elif line.startswith("else"):
-
-        if not if_found:
-            print("Error: ELSE without IF")
-            valid = False
-
-        elif else_found:
-            print("Error: Multiple ELSE statements")
-            valid = False
-
-        elif re.match(r'^else\s*:$', line):
-            else_found = True
-
-        else:
-            print("Error: Invalid ELSE Statement")
-            valid = False
-
-    elif line.startswith("print"):
-
-        if not re.match(r'^print\s*\(.*\)\s*$', line):
-            print("Error: Invalid PRINT Statement")
-            valid = False
-
-        elif else_found:
-            else_print = True
-
-        else:
-            if_print = True
-
-if not if_found:
-    print("Error: IF statement missing")
-    valid = False
-
-if not else_found:
-    print("Error: ELSE statement missing")
-    valid = False
-
-if not if_print:
-    print("Error: Missing PRINT in IF block")
-    valid = False
-
-if not else_print:
-    print("Error: Missing PRINT in ELSE block")
-    valid = False
-
-if valid:
-    print("\nProgram is Valid")
-else:
-    print("\nProgram is Invalid")
-
-#IF
-import re
-
-f = open("text.txt", "r")
-text = f.read()
-f.close()
-
-valid = True
-if_found = False
-if_print = False
-
-for line in text.splitlines():
-
-    line = line.strip()
-
-    if line == "":
-        continue
-
-    if line.startswith("if"):
-
-        if re.match(r'^if\s*\(.+\)\s*:$', line):
-            if_found = True
-        else:
-            print("Error: Invalid IF Statement")
-            valid = False
-
-    elif line.startswith("print"):
-
-        if re.match(r'^print\s*\(.*\)\s*$', line):
-            if_print = True
-        else:
-            print("Error: Invalid PRINT Statement")
-            valid = False
-
-if not if_found and not any(line.strip().startswith("if") for line in text.splitlines()):
-    print("Error: IF statement missing")
-    valid = False
-
-if not if_print:
-    print("Error: Missing PRINT in IF block")
-    valid = False
-
-if valid:
-    print("\nProgram is Valid")
-else:
-    print("\nProgram is Invalid")
-
-#IF-ELIF-ELSE
-import re
-
-f = open("text.txt", "r")
-lines = f.readlines()
-f.close()
-
-valid = True
-if_found = False
-elif_found = False
-else_found = False
-if_print = False
-elif_print = False
-else_print = False
-
-for line in lines:
-
-    line = line.strip()
-
-    if line == "":
-        continue
-
-    if line.startswith("if"):
-
-        if re.match(r'^if\s*\(.+\)\s*:$', line):
-            if_found = True
-        else:
-            print("Error: Invalid IF Statement")
-            valid = False
-
-    elif line.startswith("elif"):
-
-        if not if_found:
-            print("Error: ELIF without IF")
-            valid = False
-
-        elif else_found:
-            print("Error: ELIF after ELSE")
-            valid = False
-
-        elif re.match(r'^elif\s*\(.+\)\s*:$', line):
-            elif_found = True
-        else:
-            print("Error: Invalid ELIF Statement")
-            valid = False
-
-    elif line.startswith("else"):
-
-        if not if_found:
-            print("Error: ELSE without IF")
-            valid = False
-
-        elif else_found:
-            print("Error: Multiple ELSE statements")
-            valid = False
-
-        elif re.match(r'^else\s*:$', line):
-            else_found = True
-        else:
-            print("Error: Invalid ELSE Statement")
-            valid = False
-
-    elif line.startswith("print"):
-
-        if not re.match(r'^print\s*\(.*\)\s*$', line):
-            print("Error: Invalid PRINT Statement")
-            valid = False
-
-        elif else_found:
-            else_print = True
-
-        elif elif_found:
-            elif_print = True
-
-        else:
-            if_print = True
-
-if not if_found and not any(line.strip().startswith("if") for line in lines):
-    print("Error: IF statement missing")
-    valid = False
-
-if not elif_found:
-    print("Error: ELIF statement missing")
-    valid = False
-
-if not else_found:
-    print("Error: ELSE statement missing")
-    valid = False
-
-if elif_found and not elif_print:
-    print("Error: Missing PRINT in ELIF block")
-    valid = False
-
-if else_found and not else_print:
-    print("Error: Missing PRINT in ELSE block")
-    valid = False
-
-if not if_print:
-    print("Error: Missing PRINT in IF block")
-    valid = False
-
-if valid:
-    print("\nProgram is Valid")
-else:
-    print("\nProgram is Invalid")
-
-#NESTED IF
-#TEXT FILE
-if(age>18):
-    if(registered==1):
-        print("Eligible to vote")
-
-#CODE
-#NESTED IF
-import re
-
-f = open("text.txt", "r")
-text = f.read()
-f.close()
-
-valid = True
-if_count = 0
-print_count = 0
-
-for line in text.splitlines():
-
-    line = line.strip()
-
-    if line == "":
-        continue
-
-    if line.startswith("if"):
-
-        if re.match(r'^if\s*\(.+\)\s*:$', line):
-            if_count += 1
-        else:
-            print("Error: Invalid IF Statement")
-            valid = False
-
-    elif line.startswith("print"):
-
-        if re.match(r'^print\s*\(.*\)\s*$', line):
-            print_count += 1
-        else:
-            print("Error: Invalid PRINT Statement")
-            valid = False
-
-if if_count == 0:
-    print("Error: IF statement missing")
-    valid = False
-
-elif if_count < 2:
-    print("Error: Nested IF statement missing")
-    valid = False
-
-if print_count == 0:
-    print("Error: Missing PRINT statement")
-    valid = False
-
-if valid:
-    print("\nProgram is Valid")
-else:
-    print("\nProgram is Invalid")
-
-#SWITCH
-#TEXT FILE
-switch(choice)
-{
-    case 1:
-        printf("One");
-        break;
-
-    case 2:
-        printf("Two");
-        break;
-
-    default:
-        printf("Invalid choice");
-}
-
-#CODE
-import re
-
-f = open("text.txt", "r")
-text = f.read()
-f.close()
-
-valid = True
-
-if_found = re.search(r'\bswitch\s*\([^)]+\)\s*', text)
-case_found = re.findall(r'\bcase\s+\w+\s*:', text)
-default_found = re.search(r'\bdefault\s*:', text)
-
-if not if_found:
-    print("Error: Invalid or Missing SWITCH Statement")
-    valid = False
-
-if not case_found:
-    print("Error: CASE statement missing")
-    valid = False
-
-if if_found and text.count("{") == 0:
-    print("Error: Opening Brace Missing")
-    valid = False
-
-if if_found and text.count("}") == 0:
-    print("Error: Closing Brace Missing")
-    valid = False
-
-if valid:
-    print("\nProgram is Valid")
-else:
-    print("\nProgram is Invalid")
-
-----------------------------------------------------------------------------------------------------------------------
-#Looping Statements
-#FOR
-#TEXT FILE
-for i in range(5):
-    print(i)
-
-#CODE
-import re
-
-file = open("text.txt", "r")
-lines = file.readlines()
-file.close()
-
-valid = True
-for_found = False
-body_found = False
-
-for line in lines:
-
-    line = line.strip()
-
-    if line == "":
-        continue
-
-    if line.startswith("for"):
-
-        if for_found:
-            print("Error: Multiple FOR statements")
-            valid = False
-
-        elif re.match(r'^for\s+[a-zA-Z_]\w*\s+in\s+range\s*\(.*\)\s*:$', line):
-            for_found = True
-
-        else:
-            print("Error: Invalid FOR statement")
-            valid = False
-
-    elif for_found:
-
-        if line.startswith("print"):
-            if re.match(r'^print\s*\(.*\)\s*$', line):
-                body_found = True
-            else:
-                print("Error: Invalid PRINT statement")
-                valid = False
-        else:
-            body_found = True
-
-if not for_found and not any(line.strip().startswith("for") for line in lines):
-    print("Error: FOR statement missing")
-    valid = False
-
-if for_found and not body_found:
-    print("Error: FOR loop body missing")
-    valid = False
-
-if valid:
-    print("\nProgram is Valid")
-else:
-    print("\nProgram is Invalid")
-
-#WHILE
-#TEXT FILE
-while i<5:
-    print(i)
-
-#CODE
-import re
-
-f = open("text.txt", "r")
-lines = f.readlines()
-f.close()
-
-valid = True
-while_found = False
-body_found = False
-
-for line in lines:
-
-    line = line.strip()
-
-    if line == "":
-        continue
-
-    if line.startswith("while"):
-
-        if re.match(r'^while\s+.+\s*:$', line):
-            while_found = True
-        else:
-            print("Error: Invalid WHILE statement")
-            valid = False
-
-    elif while_found:
-
-        if line.startswith("print"):
-            if re.match(r'^print\s*\(.*\)\s*$', line):
-                body_found = True
-            else:
-                print("Error: Invalid PRINT statement")
-                valid = False
-        else:
-            body_found = True
-
-if not while_found and not any(line.strip().startswith("while") for line in lines):
-    print("Error: WHILE statement missing")
-    valid = False
-
-if while_found and not body_found:
-    print("Error: WHILE loop body missing")
-    valid = False
-
-if valid:
-    print("\nProgram is Valid")
-else:
-    print("\nProgram is Invalid")
-
-#DO-WHILE
-#TEXT FILE
-do
-{
-    printf("Hello");
-}
-while(i<5);
-
-#CODE
-import re
-
-f = open("text.txt", "r")
-text = f.read()
-f.close()
-
-valid = True
-
-do_found = re.search(r'\bdo\s*\{', text)
-while_found = re.search(r'\}\s*while\s*\(.+\)\s*;', text)
-
-if not do_found:
-    print("Error: DO statement missing")
-    valid = False
-
-if not while_found:
-    print("Error: Invalid or Missing WHILE statement")
-    valid = False
-
-if text.count("{") == 0:
-    print("Error: Opening Brace Missing")
-    valid = False
-
-if text.count("}") == 0:
-    print("Error: Closing Brace Missing")
-    valid = False
-
-if text.count("{") != text.count("}"):
-    print("Error: Mismatched Braces")
-    valid = False
-
-if valid:
-    print("\nProgram is Valid")
-else:
-    print("\nProgram is Invalid")
-
------------------------------------------------------------------------------------------------------
-#TAC
-import re
-
-user = input("Enter expression: ")
-
-if user.startswith("-"):
-    user = "0" + user
-
-tokens = re.findall(r'[a-zA-Z]+|\d+|[+\-*/]', user)
-
-temp = 1
-left = tokens[0]
-
-for i in range(1, len(tokens), 2):
-
-    operator = tokens[i]
-    right = tokens[i+1]
-
-    print(f"T{temp} = {left} {operator} {right}")
-
-    left = f"T{temp}"
-    temp += 1
-
-print("C =", left)
-
------------------------------------------------------------------------------------------------------
-#Quadraples
-import re
-
-user = input("Enter expression: ")
-
-if user.startswith("-"):
-    user = "0" + user
-
-tokens = re.findall(r'[a-zA-Z]+|\d+|[+\-*/]', user)
-
-operand = tokens[0::2]
-operator = tokens[1::2]
-
-temp = operand[0]
-
-print("Quadruple")
-print("No.\tOp\tOper1\tOper2\tResult")
-
-for i in range(len(operator)):
-
-    result = "T" + str(i+1)
-
-    print(i, "\t", operator[i], "\t", temp, "\t",
-          operand[i+1], "\t", result)
-
-    temp = result
-
-print("\nC =", temp)
-
-----------------------------------------------------------------------------------------------------
-#Triples
-import re
-
-user = input("Enter expression: ")
-
-if user.startswith("-"):
-    user = "0" + user
-
-tokens = re.findall(r'[a-zA-Z]+|\d+|[+\-*/]', user)
-
-operand = tokens[0::2]
-operator = tokens[1::2]
-
-print("Triples")
-print("No.\tOp\tOper1\tOper2")
-
-for i in range(len(operator)):
-
-    if i == 0:
-        oper1 = operand[0]
-    else:
-        oper1 = "(" + str(i-1) + ")"
-
-    oper2 = operand[i+1]
-
-    print(i, "\t", operator[i], "\t", oper1, "\t", oper2)
-
-print("\nResult = (" + str(len(operator)-1) + ")")
-
-------------------------------------------------------------------------------------------------
-#Error Reporting
-#Text File
-#include <stdio.h>
-
-int main()
-{
-    int a;
-    float b#;
-    printf("Hello");
-}
-
-#Code
-import re
-
-file = open("text.txt", "r")
-lines = file.readlines()
-file.close()
-
-valid = True
-brace_count = 0
-opening_brace = False
-
-for line_no, line in enumerate(lines, start=1):
-
-    line = line.strip()
-
-    if line == "":
-        continue
-
-    if line.startswith("#"):
-        continue
-
-    if re.match(r'^(int|float|char|double)\b', line) and not re.match(r'^(int|float|char|double)\s+\w+\s*\(', line):
-
-        declaration = re.sub(
-            r'^(int|float|char|double)\s+', '', line
-        )
-
-        if not line.endswith(";"):
-            print("Error: Missing semicolon at line", line_no)
-            valid = False
-
-        declaration = declaration.rstrip(";").strip()
-
-        variables = declaration.split(",")
-
-        for var in variables:
-
-            name = var.split("=")[0].strip()
-
-            if not re.fullmatch(r'[a-zA-Z_]\w*', name):
-                print("Error: Invalid variable name at line", line_no)
-                valid = False
-
-    brace_count += line.count("{")
-    brace_count -= line.count("}")
-
-    if "{" in line:
-        opening_brace = True
-
-if not opening_brace:
-    print("Error: Opening brace { missing")
-    valid = False
-
-if brace_count > 0:
-    print("Error: Missing closing brace }")
-    valid = False
-
-elif brace_count < 0:
-    print("Error: Extra closing brace }")
-    valid = False
-
-if valid:
-    print("\nProgram is Valid")
-else:
-    print("\nProgram is Invalid")
-
--------------------------------------------------------------------------------------------------------------------------
-#LEX Anaylyzer
-import re
-
-keywords = [
-    "auto", "break", "case", "char", "const", "continue",
-    "default", "do", "double", "else", "enum", "extern",
-    "float", "for", "goto", "if", "int", "long",
-    "register", "return", "short", "signed", "sizeof",
-    "static", "struct", "switch", "typedef", "union",
-    "unsigned", "void", "volatile", "while"
-]
-
-operators = [
-    "++", "--", "==", "!=", "<=", ">=", "+=", "-=",
-    "*=", "/=", "&&", "||", "+", "-", "*", "/",
-    "%", "=", "<", ">", "!"
-]
-
-expression = input("Enter an expression: ")
-
-pattern = r'[a-zA-Z_][a-zA-Z0-9_]*|[0-9]+|(?:' + '|'.join(
-    re.escape(op) for op in sorted(operators, key=len, reverse=True)
-) + r')'
-
-tokens = re.finditer(pattern, expression)
-
-found = list(tokens)
-
-print("\nKEYWORDS (L1):")
-print("Token\tPosition")
-
-for match in found:
-    token = match.group()
-
-    if token in keywords:
-        print(token, "\t", match.start() + 1)
-
-print("\nIDENTIFIERS (L2):")
-print("Token\tPosition")
-
-for match in found:
-    token = match.group()
-
-    if re.fullmatch(r'[a-zA-Z_][a-zA-Z0-9_]*', token):
-        if token not in keywords:
-            print(token, "\t", match.start() + 1)
-
-print("\nOPERATORS (L3):")
-print("Token\tPosition")
-
-for match in found:
-    token = match.group()
-
-    if token in operators:
-        print(token, "\t", match.start() + 1)
+    print("\nNo pages were crawled, so PageRank could not be calculated.")
