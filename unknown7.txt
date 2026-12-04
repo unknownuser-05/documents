@@ -809,4 +809,136 @@ for i in range(len(operator)):
 print("\nResult = (" + str(len(operator)-1) + ")")
 
 ------------------------------------------------------------------------------------------------
+#Error Reporting
+#Text File
+#include <stdio.h>
 
+int main()
+{
+    int a;
+    float b#;
+    printf("Hello");
+}
+
+#Code
+import re
+
+file = open("text.txt", "r")
+lines = file.readlines()
+file.close()
+
+valid = True
+brace_count = 0
+opening_brace = False
+
+for line_no, line in enumerate(lines, start=1):
+
+    line = line.strip()
+
+    if line == "":
+        continue
+
+    if line.startswith("#"):
+        continue
+
+    if re.match(r'^(int|float|char|double)\b', line) and not re.match(r'^(int|float|char|double)\s+\w+\s*\(', line):
+
+        declaration = re.sub(
+            r'^(int|float|char|double)\s+', '', line
+        )
+
+        if not line.endswith(";"):
+            print("Error: Missing semicolon at line", line_no)
+            valid = False
+
+        declaration = declaration.rstrip(";").strip()
+
+        variables = declaration.split(",")
+
+        for var in variables:
+
+            name = var.split("=")[0].strip()
+
+            if not re.fullmatch(r'[a-zA-Z_]\w*', name):
+                print("Error: Invalid variable name at line", line_no)
+                valid = False
+
+    brace_count += line.count("{")
+    brace_count -= line.count("}")
+
+    if "{" in line:
+        opening_brace = True
+
+if not opening_brace:
+    print("Error: Opening brace { missing")
+    valid = False
+
+if brace_count > 0:
+    print("Error: Missing closing brace }")
+    valid = False
+
+elif brace_count < 0:
+    print("Error: Extra closing brace }")
+    valid = False
+
+if valid:
+    print("\nProgram is Valid")
+else:
+    print("\nProgram is Invalid")
+
+-------------------------------------------------------------------------------------------------------------------------
+#LEX Anaylyzer
+import re
+
+keywords = [
+    "auto", "break", "case", "char", "const", "continue",
+    "default", "do", "double", "else", "enum", "extern",
+    "float", "for", "goto", "if", "int", "long",
+    "register", "return", "short", "signed", "sizeof",
+    "static", "struct", "switch", "typedef", "union",
+    "unsigned", "void", "volatile", "while"
+]
+
+operators = [
+    "++", "--", "==", "!=", "<=", ">=", "+=", "-=",
+    "*=", "/=", "&&", "||", "+", "-", "*", "/",
+    "%", "=", "<", ">", "!"
+]
+
+expression = input("Enter an expression: ")
+
+pattern = r'[a-zA-Z_][a-zA-Z0-9_]*|[0-9]+|(?:' + '|'.join(
+    re.escape(op) for op in sorted(operators, key=len, reverse=True)
+) + r')'
+
+tokens = re.finditer(pattern, expression)
+
+found = list(tokens)
+
+print("\nKEYWORDS (L1):")
+print("Token\tPosition")
+
+for match in found:
+    token = match.group()
+
+    if token in keywords:
+        print(token, "\t", match.start() + 1)
+
+print("\nIDENTIFIERS (L2):")
+print("Token\tPosition")
+
+for match in found:
+    token = match.group()
+
+    if re.fullmatch(r'[a-zA-Z_][a-zA-Z0-9_]*', token):
+        if token not in keywords:
+            print(token, "\t", match.start() + 1)
+
+print("\nOPERATORS (L3):")
+print("Token\tPosition")
+
+for match in found:
+    token = match.group()
+
+    if token in operators:
+        print(token, "\t", match.start() + 1)
