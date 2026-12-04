@@ -1,0 +1,473 @@
+#====== Edit Distance ======#
+
+s1 = input("Enter the first string: ")
+s2 = input("Enter the second string: ")
+
+m = len(s1)
+n = len(s2)
+
+dp = [[0] * (n + 1) for _ in range(m + 1)]
+
+for i in range(m + 1):
+    dp[i][0] = i
+
+for j in range(n + 1):
+    dp[0][j] = j
+
+for i in range(1, m + 1):
+    for j in range(1, n + 1):
+        if s1[i-1] == s2[j-1]:
+            dp[i][j] = dp[i-1][j-1]
+        else:
+            dp[i][j] = 1 + min(
+                dp[i][j-1],     
+                dp[i-1][j],     
+                dp[i-1][j-1]   
+            )
+
+print("\nFirst String:", s1)
+print("Second String:", s2)
+
+print("\nDP Matrix:")
+
+for row in dp:
+    print(row)
+
+print("Edit Distance:", dp[m][n])
+
+#====== Incidence Matrix ======#
+
+from pathlib import Path as pt
+
+filepath1 = pt("incident_doc1.txt")
+
+with filepath1.open("r") as file:
+    doc1 = file.read()
+
+filepath2 = pt("incident_doc2.txt")
+
+with filepath2.open("r") as file:
+    doc2 = file.read()
+
+documents = [doc1, doc2]
+
+print(documents)
+
+words = []
+
+for doc in documents:
+    for word in doc.lower().split():
+        word = word.strip(".,!?")
+
+        if word not in words:
+            words.append(word)
+
+print("\n" + "Word".ljust(20) + "Doc1".ljust(10) + "Doc2")
+
+for word in words:
+    row = word.ljust(20)
+
+    for doc in documents:
+        doc_words = doc.lower().replace(".", "").replace(",", "").split()
+
+        if word in doc_words:
+            row += "1".ljust(10)
+        else:
+            row += "0".ljust(10)
+
+    print(row)
+
+user = input("Enter your query: ").lower()
+
+query_words = user.split()
+
+print("\nDocuments matching your query:")
+
+for i, doc in enumerate(documents, 1):
+    doc_words = doc.lower().replace(".", "").replace(",", "").split()
+
+    if all(word in doc_words for word in query_words):
+        print("Document", i, ":", doc)
+
+#====== K-Gram ======#
+
+#user = input("Enter your word:")
+
+#edit = user.replace(" ", "$")
+
+from pathlib import Path as pt
+
+filepath = pt(r"C:/User/Admin/Desktop/incident_doc1.txt")
+with filepath.open("r") as file:
+    filetxt = file.read()
+
+edit = filetxt.replace(" ", "$")
+
+dollar = "$"
+edited = dollar + edit + dollar
+
+print("Statement:", filetxt)
+
+k = int(input("Enter value of K = "))
+print("K value:", k)
+
+for i in range(len(edited) - k + 1):
+    print(edited[i:i+k])
+
+print("Edit Statement:", edit)
+print("Edited Statement with dollar at the start and end:", edited)
+
+#====== Page Rank ======#
+
+pages = {
+    "A": ["B", "C"],
+    "B": ["C", "D"], 
+    "C": ["A", "B", "D"],
+    "D": ["C"]
+}
+ 
+d = 0.85
+N = len(pages) 
+rank = {}
+ 
+for page in pages:
+    rank[page] = 1 / N
+
+for iteration in range(100):
+    new_rank = {}
+    for page in pages:
+        new_rank[page] = (1 - d) / N
+        for other_page in pages:
+            if page in pages[other_page]:
+                outgoing_links = len(pages[other_page])
+                new_rank[page] += (
+                    d * rank[other_page] / outgoing_links
+                )
+    rank = new_rank
+
+print(rank)
+
+#====== Porter Stemmer ======#
+
+import nltk
+import re
+from nltk.stem import PorterStemmer
+from pathlib import Path as pt
+
+ps = PorterStemmer()
+
+#user = input("Enter your query:")
+
+filepath = pt(r"C:/User/Admin/Desktop/doc.txt")
+with filepath.open("r") as file:
+    text = file.read().lower()
+
+print("Original Text:")
+print(text)
+#print(user)
+
+words = re.findall(r"\b[a-z]+\b", text)
+#words = re.findall(r"\b[a-z]+\b", user)
+
+stemmed_words = []
+for word in words:
+    stemmed_words.append(ps.stem(word))
+
+print("\nStemmed Words:")
+print(stemmed_words)
+
+stemmed_text = " ".join(stemmed_words)
+
+with open("stemmed.txt", "w") as file:
+    file.write(stemmed_text)
+
+print("\nStemmed Text:")
+print(stemmed_text)
+print("\nOutput saved in stemmed.txt")
+
+#====== Soundex ======#
+
+def soundex_generator(token):
+    token = token.upper()
+    soundex = token[0]
+
+    dictionary = {
+        "BFPV": "1",
+        "CGJKQSXZ": "2",
+        "DT": "3",
+        "L": "4",
+        "MN": "5",
+        "R": "6",
+        "AEIOUHWY": "0"
+    }
+
+    for char in token[1:]:
+        for key in dictionary.keys():
+            if char in key:
+                code = dictionary[key]
+
+                if code != "0":
+                    if code != soundex[-1]:
+                        soundex += code
+
+    soundex = soundex[:4].ljust(4, "0")
+    return soundex
+
+var_1 = soundex_generator('Jayesh')
+print("The Soundex Code is :-", var_1)
+
+#var_1 = soundex_generator(input("Enter user query: "))
+#print("The Soundex Code is:", var_1)
+
+#====== Stopword removal ======#
+
+import nltk
+from nltk.corpus import stopwords
+
+nltk.download("stopwords")
+from pathlib import Path as pt
+
+#user = input("Enter you query:")
+
+filepath = pt("incident_doc1.txt")
+with filepath.open("r") as file:
+    text = file.read()
+
+print("Original Text:")
+print(text)
+#print(user)
+
+words = text.split()
+#words = user.split()
+
+stop_words = set(stopwords.words("english"))
+
+filtered_words = []
+
+for word in words:
+    if word.lower() not in stop_words:
+        filtered_words.append(word)
+
+filtered_text = " ".join(filtered_words)
+
+print("\nText after Stopword Removal:")
+print(filtered_text)
+
+print("\nFiltered Words:")
+print(filtered_words)
+
+#with open("removed_stopwords.txt", "w") as file:
+#    file.write(filtered_text)
+
+#print("\nOutput saved in removed_stopwords.txt")
+
+#====== Tf-Idf ======#
+
+
+import nltk
+import numpy as np
+
+from pathlib import Path
+from nltk.corpus import stopwords
+from nltk.tokenize import word_tokenize
+
+nltk.download("stopwords")
+nltk.download("punkt")
+nltk.download("punkt_tab")
+
+stop_words = set(stopwords.words("english"))
+
+
+def read_documents(paths):
+
+    documents = []
+
+    for path in paths:
+        text = Path(path).read_text(encoding="utf-8")
+        tokens = word_tokenize(text.lower())
+
+        filtered_tokens = [
+            word for word in tokens
+            if word.isalpha() and word not in stop_words
+        ]
+
+        documents.append(filtered_tokens)
+
+    return documents
+
+
+def calculate_tf(documents):
+
+    vocabulary = sorted(set(
+        word
+        for doc in documents
+        for word in doc
+    ))
+
+    tf_matrix = np.zeros((len(vocabulary), len(documents)))
+
+    for i, word in enumerate(vocabulary):
+        for j, doc in enumerate(documents):
+            tf_matrix[i][j] = (
+                doc.count(word) / len(doc)
+                if len(doc) > 0 else 0
+            )
+
+    return vocabulary, tf_matrix
+
+
+def calculate_idf(documents, vocabulary):
+
+    N = len(documents)
+    idf_matrix = np.zeros((len(vocabulary), 1))
+
+    for i, word in enumerate(vocabulary):
+        df = sum(1 for doc in documents if word in doc)
+        idf_matrix[i][0] = np.log(N / df)
+
+    return idf_matrix
+
+
+def calculate_tfidf(tf, idf):
+
+    tfidf_matrix = tf * idf
+
+    return tfidf_matrix
+
+
+def cosine_similarity(tfidf, doc1, doc2):
+
+    A = tfidf[:, doc1]
+    B = tfidf[:, doc2]
+
+    dot_product = np.dot(A, B)
+
+    magnitude_A = np.linalg.norm(A)
+    magnitude_B = np.linalg.norm(B)
+
+    if magnitude_A == 0 or magnitude_B == 0:
+        return 0
+
+    similarity = dot_product / (magnitude_A * magnitude_B)
+
+    return similarity
+
+
+paths = [
+    "docs/doc1.txt",
+    "docs/doc2.txt",
+    "docs/doc3.txt",
+    "docs/doc4.txt"
+]
+
+docs = read_documents(paths)
+
+vocabulary, tf = calculate_tf(docs)
+
+idf = calculate_idf(docs, vocabulary)
+
+tfidf = calculate_tfidf(tf, idf)
+
+print("\nDocuments:")
+print(docs)
+
+print("\nVocabulary:")
+print(vocabulary)
+
+print("\nTF Matrix:")
+print(tf)
+
+print("\nIDF Matrix:")
+print(idf)
+
+print("\nTF-IDF Matrix:")
+print(tfidf)
+
+print("Doc 1 and Doc 2:", cosine_similarity(tfidf, 0, 1))
+print("Doc 1 and Doc 3:", cosine_similarity(tfidf, 0, 2))
+print("Doc 1 and Doc 4:", cosine_similarity(tfidf, 0, 3))
+print("Doc 2 and Doc 3:", cosine_similarity(tfidf, 1, 2))
+print("Doc 2 and Doc 4:", cosine_similarity(tfidf, 1, 3))
+print("Doc 3 and Doc 4:", cosine_similarity(tfidf, 2, 3))
+
+#====== Full Web Crawler ======#
+
+pip install requests beautifulsoup4
+
+import requests
+import json
+
+from bs4 import BeautifulSoup
+from urllib.parse import urljoin, urlparse
+from collections import deque
+
+
+def web_crawler(start_url, max_pages=10):
+    visited = set()
+    queue = deque([start_url])
+    crawled_data = []
+
+    domain = urlparse(start_url).netloc
+    headers = {"User-Agent": "Mozilla/5.0"}
+
+    while queue and len(visited) < max_pages:
+        url = queue.popleft()
+        if url in visited:
+            continue
+        try:
+            response = requests.get(
+                url,
+                headers=headers,
+                timeout=10
+            )
+            response.raise_for_status()
+            if "text/html" not in response.headers.get("Content-Type", ""):
+                continue
+
+            visited.add(url)
+
+            soup = BeautifulSoup(response.text, "html.parser")
+
+            for tag in soup(["script", "style", "nav", "footer"]):
+                tag.decompose()
+
+            title = soup.title.get_text(strip=True) if soup.title else ""
+            text = soup.get_text(separator=" ", strip=True)
+            links = []
+
+            for anchor in soup.find_all("a", href=True):
+                link = urljoin(url, anchor["href"])
+                parsed_link = urlparse(link)
+
+                if parsed_link.scheme in ["http", "https"] and parsed_link.netloc == domain:
+                    link = parsed_link._replace(fragment="").geturl()
+
+                    if link not in visited and link not in queue:
+                        queue.append(link)
+
+                    links.append(link)
+
+            crawled_data.append({
+                "url": url,
+                "title": title,
+                "text": text,
+                "links": links
+            })
+
+            print("Crawled:", url)
+
+        except requests.RequestException as e:
+            print("Error:", url, e)
+
+    with open("crawled_data.json", "w", encoding="utf-8") as file:
+        json.dump(crawled_data, file, indent=4, ensure_ascii=False)
+
+    return crawled_data
+
+
+start_url = "https://mithibai.ac.in"
+
+data = web_crawler(start_url, max_pages=10)
+
+print("\nTotal pages crawled:", len(data))
+print("Data saved to crawled_data.json")
